@@ -22,27 +22,52 @@ function mostrarErro(e) {
 function limparErro() {
     elemento("erro").textContent = "";
 }
-function cartao(p) {
+function cartao(p, escolher = false) {
     const porcentagem = (p.vida / p.vidaMaxima) * 100;
     return `
     <div class="cartao ${p.estaVivo() ? "" : "morto"}" data-id="${p.id}">
       <img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt="">
       <div>
-      <strong>#${p.id} ${p.nome}</strong> (${p.classe})<br>
-      Vida: ${p.vida}/${p.vidaMaxima}
-      <div class="barra"><div style="width:${porcentagem}%"></div></div>
-      Ataque: ${p.ataque} | Energia: ${p.energia}<br>
+      <strong>#${p.id} ${p.nome}</strong> <span class="classe">${p.classe}</span>
+      <div class="stats"><span>Vida ${p.vida}/${p.vidaMaxima}</span></div>
+      <div class="barra" role="progressbar" aria-label="Vida" aria-valuemin="0" aria-valuemax="${p.vidaMaxima}" aria-valuenow="${p.vida}"><div style="width:${porcentagem}%"></div></div>
+      <div class="stats"><span>Ataque ${p.ataque}</span><span>Energia ${p.energia}</span></div>
       <small>${p.descricaoHabilidade} (custo ${p.custoHabilidade})</small>
       </div>
+      ${escolher ? botoesEscolha(p) : ""}
     </div>`;
 }
+// Nome curto de cada lado conforme o modo, usado nos botões dos cartões
+const papeis = {
+    duelo: ["Lutador 1", "Lutador 2"],
+    equipes: ["Equipe A", "Equipe B"],
+    sobrevivencia: ["Herói", "Inimigo"],
+};
+function idsDoLado(lado) {
+    return valor(`lado-${lado}`).split(",").map(t => t.trim()).filter(Boolean);
+}
+function botoesEscolha(p) {
+    const [papelA, papelB] = papeis[valor("modo")];
+    const botao = (lado, papel) => {
+        const marcado = idsDoLado(lado).includes(String(p.id));
+        return `<button type="button" class="escolha lado-${lado}" data-lado="${lado}" data-id="${p.id}" aria-pressed="${marcado}"
+      title="${marcado ? `Tirar ${p.nome} de ${papel}` : `Colocar ${p.nome} como ${papel}`}">${marcado ? "✓ " : ""}${papel}</button>`;
+    };
+    return `<div class="escolher" role="group" aria-label="Escolher lado de ${p.nome}">
+    <span>Lutar como</span>${botao("a", papelA)}${botao("b", papelB)}</div>`;
+}
 function desenharLista() {
-    elemento("lista").innerHTML = jogo.personagens.map(cartao).join("");
+    elemento("lista").innerHTML = jogo.personagens.map(p => cartao(p, true)).join("");
+    const a = idsDoLado("a"), b = idsDoLado("b");
+    elemento("lista").querySelectorAll(".cartao").forEach(c => {
+        c.classList.toggle("em-a", a.includes(c.dataset.id));
+        c.classList.toggle("em-b", b.includes(c.dataset.id));
+    });
 }
 function desenharArena(mensagens) {
     if (!batalha)
         return;
-    elemento("participantes").innerHTML = participantes.map(cartao).join("");
+    elemento("participantes").innerHTML = participantes.map(p => cartao(p)).join("");
     const log = elemento("log");
     for (const msg of mensagens) {
         const item = document.createElement("li");
@@ -66,7 +91,40 @@ function atualizarAjuda() {
     elemento("ajuda-modo").textContent = texto;
     elemento("lado-a").placeholder = a;
     elemento("lado-b").placeholder = b;
+    elemento("rotulo-a").textContent = a.replace(/ \(ex\.:.*\)/, "");
+    elemento("rotulo-b").textContent = b.replace(/ \(ex\.:.*\)/, "");
 }
+// Botões de papel dos cartões: alternam o personagem no lado; duelo e herói aceitam um só ID.
+// Um personagem não fica nos dois lados ao mesmo tempo.
+elemento("lista").addEventListener("click", evento => {
+    const botao = evento.target.closest("button[data-lado]");
+    if (!botao)
+        return;
+    const lado = botao.dataset.lado;
+    const outro = lado === "a" ? "b" : "a";
+    const id = botao.dataset.id;
+    const campo = elemento(`lado-${lado}`);
+    const unico = valor("modo") === "duelo" || (valor("modo") === "sobrevivencia" && lado === "a");
+    const ids = idsDoLado(lado);
+    if (ids.includes(id)) {
+        campo.value = ids.filter(i => i !== id).join(",");
+    }
+    else {
+        campo.value = unico ? id : [...ids, id].join(",");
+        elemento(`lado-${outro}`).value = idsDoLado(outro).filter(i => i !== id).join(",");
+    }
+    desenharLista();
+});
+["lado-a", "lado-b"].forEach(id => elemento(id).addEventListener("input", desenharLista));
+function aplicarTema(tema) {
+    document.documentElement.dataset.tema = tema;
+    localStorage.setItem("tema", tema);
+}
+elemento("alternar-tema").addEventListener("click", () => {
+    const atual = document.documentElement.dataset.tema
+        ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro");
+    aplicarTema(atual === "escuro" ? "claro" : "escuro");
+});
 function criarBatalha(modo, ladoA, ladoB) {
     if (modo === "duelo")
         return new Duelo(ladoA[0], ladoB[0]);
@@ -81,6 +139,7 @@ elemento("form-cadastro").addEventListener("submit", evento => {
         jogo.criar(valor("tipo"), Number(valor("id")), valor("nome"));
         aparencias.set(Number(valor("id")), aparenciaEscolhida());
         desenharLista();
+        elemento("form-cadastro").querySelectorAll("#id, #nome").forEach(i => i.value = "");
     }
     catch (e) {
         mostrarErro(e);
@@ -104,6 +163,7 @@ elemento("iniciar").addEventListener("click", () => {
         desenharArena([]);
         animarEntrada(elemento("participantes"));
         desenharLista();
+        elemento("arena").scrollIntoView({ behavior: movimentoReduzido() ? "auto" : "smooth", block: "start" });
     }
     catch (e) {
         mostrarErro(e);
@@ -154,7 +214,7 @@ elemento("rodada").addEventListener("click", () => {
 elemento("fim").addEventListener("click", () => {
     jogarEAnimar(() => batalha ? batalha.lutarAteOFim() : [], false);
 });
-elemento("modo").addEventListener("change", atualizarAjuda);
+elemento("modo").addEventListener("change", () => { atualizarAjuda(); desenharLista(); });
 function aparenciaEscolhida() {
     const a = {};
     for (const campo of CAMPOS)
