@@ -16,6 +16,17 @@
       <input id="id" type="number" placeholder="ID">
       <input id="nome" type="text" placeholder="Nome">
       <select id="tipo"></select>
+      <div class="editor-sprite">
+        <img id="previa-sprite" class="sprite grande" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Prévia do personagem">
+        <div>
+          <label>Pele <select id="ap-pele"></select></label>
+          <label>Cabelo <select id="ap-cabelo"></select></label>
+          <label>Cor do cabelo <select id="ap-corCabelo"></select></label>
+          <label>Roupa <select id="ap-roupa"></select></label>
+          <label>Cor da roupa <select id="ap-corRoupa"></select></label>
+          <button type="button" id="ap-sortear">🎲 Sortear</button>
+        </div>
+      </div>
       <button type="submit">Cadastrar</button>
     </form>
   </section>
@@ -40,6 +51,7 @@
 
   <section id="arena" hidden>
     <h2 id="titulo-arena"></h2>
+    <div id="palco" class="palco"></div>
     <div id="participantes" class="cartoes"></div>
     <button id="rodada">Próxima rodada</button>
     <button id="fim">Lutar até o fim</button>

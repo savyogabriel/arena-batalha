@@ -2,6 +2,10 @@ import { Jogo } from "../modelo/Jogo.js";
 import { Duelo } from "../modelo/batalhas/Duelo.js";
 import { BatalhaEquipes } from "../modelo/batalhas/BatalhaEquipes.js";
 import { Sobrevivencia } from "../modelo/batalhas/Sobrevivencia.js";
+import { OPCOES, CAMPOS, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
+import { observar, gravar } from "./eventos.js";
+import { montarCena, tocarCena, pularCena, sincronizarCena } from "./cena.js";
+import { fotografar, animarDiferencas, destacarVencedores, animarEntrada } from "./animacoes.js";
 const jogo = new Jogo();
 let batalha = null;
 let participantes = [];
@@ -21,12 +25,15 @@ function limparErro() {
 function cartao(p) {
     const porcentagem = (p.vida / p.vidaMaxima) * 100;
     return `
-    <div class="cartao ${p.estaVivo() ? "" : "morto"}">
+    <div class="cartao ${p.estaVivo() ? "" : "morto"}" data-id="${p.id}">
+      <img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt="">
+      <div>
       <strong>#${p.id} ${p.nome}</strong> (${p.classe})<br>
       Vida: ${p.vida}/${p.vidaMaxima}
       <div class="barra"><div style="width:${porcentagem}%"></div></div>
       Ataque: ${p.ataque} | Energia: ${p.energia}<br>
       <small>${p.descricaoHabilidade} (custo ${p.custoHabilidade})</small>
+      </div>
     </div>`;
 }
 function desenharLista() {
@@ -46,6 +53,7 @@ function desenharArena(mensagens) {
     if (batalha.terminou()) {
         const nomes = batalha.vencedores().map(p => p.nome).join(", ");
         elemento("resultado").textContent = `🏆 Vitória de ${nomes}!`;
+        destacarVencedores(elemento("participantes"), batalha.vencedores());
     }
 }
 const ajudas = {
@@ -71,6 +79,7 @@ elemento("form-cadastro").addEventListener("submit", evento => {
     limparErro();
     try {
         jogo.criar(valor("tipo"), Number(valor("id")), valor("nome"));
+        aparencias.set(Number(valor("id")), aparenciaEscolhida());
         desenharLista();
     }
     catch (e) {
@@ -85,28 +94,89 @@ elemento("iniciar").addEventListener("click", () => {
         const ladoB = jogo.buscarVarios(valor("lado-b"));
         batalha = criarBatalha(modo, ladoA, ladoB);
         participantes = [...ladoA, ...ladoB];
+        participantes.forEach(observar);
+        concluirPendente = null;
+        montarCena(elemento("palco"), ladoA, ladoB);
         elemento("arena").hidden = false;
         elemento("titulo-arena").textContent = `Arena: ${batalha.nome}`;
         elemento("resultado").textContent = "";
         elemento("log").innerHTML = "";
         desenharArena([]);
+        animarEntrada(elemento("participantes"));
         desenharLista();
     }
     catch (e) {
         mostrarErro(e);
     }
 });
-elemento("rodada").addEventListener("click", () => {
-    if (batalha)
-        desenharArena(batalha.proximaRodada());
+function mostrarResultado(mensagens, antes) {
+    if (!batalha)
+        return;
+    desenharArena(mensagens);
+    animarDiferencas(elemento("participantes"), antes, participantes);
     desenharLista();
+    sincronizarCena(participantes, batalha.vencedores());
+}
+// Resultado que espera a cena terminar; é mostrado na hora se a cena for pulada
+let concluirPendente = null;
+function finalizarCena() {
+    pularCena();
+    const concluir = concluirPendente;
+    concluirPendente = null;
+    concluir?.();
+}
+function movimentoReduzido() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+// A lógica termina antes de qualquer animação começar
+function jogarEAnimar(acao, comCena) {
+    if (!batalha)
+        return;
+    finalizarCena();
+    const antes = fotografar(participantes);
+    const { resultado, eventos } = gravar(acao);
+    if (!comCena || movimentoReduzido() || eventos.length === 0) {
+        mostrarResultado(resultado, antes);
+        return;
+    }
+    const concluir = () => mostrarResultado(resultado, antes);
+    concluirPendente = concluir;
+    tocarCena(eventos, () => {
+        if (concluirPendente !== concluir)
+            return;
+        concluirPendente = null;
+        concluir();
+    });
+}
+elemento("rodada").addEventListener("click", () => {
+    jogarEAnimar(() => batalha ? batalha.proximaRodada() : [], true);
 });
 elemento("fim").addEventListener("click", () => {
-    if (batalha)
-        desenharArena(batalha.lutarAteOFim());
-    desenharLista();
+    jogarEAnimar(() => batalha ? batalha.lutarAteOFim() : [], false);
 });
 elemento("modo").addEventListener("change", atualizarAjuda);
+function aparenciaEscolhida() {
+    const a = {};
+    for (const campo of CAMPOS)
+        a[campo] = valor(`ap-${campo}`);
+    return a;
+}
+function atualizarPrevia() {
+    elemento("previa-sprite").src = spriteURL(aparenciaEscolhida(), valor("tipo"));
+}
+for (const campo of CAMPOS) {
+    const select = elemento(`ap-${campo}`);
+    select.innerHTML = Object.keys(OPCOES[campo]).map(o => `<option>${o}</option>`).join("");
+    select.addEventListener("change", atualizarPrevia);
+}
+elemento("tipo").addEventListener("change", atualizarPrevia);
+elemento("ap-sortear").addEventListener("click", () => {
+    for (const campo of CAMPOS) {
+        const select = elemento(`ap-${campo}`);
+        select.selectedIndex = Math.floor(Math.random() * select.options.length);
+    }
+    atualizarPrevia();
+});
 // Preenche o tipo e cadastra alguns personagens de exemplo
 elemento("tipo").innerHTML = Jogo.TIPOS.map(t => `<option>${t}</option>`).join("");
 jogo.criar("Guerreiro", 1, "Thorin");
@@ -116,4 +186,5 @@ jogo.criar("Vampiro", 4, "Drácula");
 jogo.criar("Ninja", 5, "Hanzo");
 jogo.criar("Curandeiro", 6, "Aurora");
 atualizarAjuda();
+atualizarPrevia();
 desenharLista();

@@ -54,3 +54,141 @@ button {
 }
 .resultado { font-size: 20px; color: #e0a526; }
 #log { max-height: 300px; overflow-y: auto; font-size: 14px; }
+
+/* ---- Animações da batalha (src/ui/animacoes.ts) ---- */
+.cartao { position: relative; }
+.barra div { transition: width 400ms steps(8); }
+.numero {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  font-weight: bold;
+  font-size: 20px;
+  pointer-events: none;
+  text-shadow: 2px 2px 0 #000;
+}
+.numero.dano { color: #ff4d4d; }
+.numero.cura { color: #5dff7a; }
+.cartao.atingido { animation: atingido 200ms steps(4); }
+.cartao.curado { animation: curado 300ms steps(3); }
+.cartao.caindo { animation: caindo 400ms steps(4); }
+.cartao.entrando { animation: entrando 300ms steps(4) backwards; }
+.cartao.vencedor { animation: vencedor 800ms steps(2) infinite; outline: 3px solid #e0a526; }
+@keyframes atingido {
+  0%   { transform: translateX(0);   background: #fff; }
+  25%  { transform: translateX(-4px); background: #fff; }
+  50%  { transform: translateX(4px); }
+  75%  { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+@keyframes curado {
+  0%, 66% { box-shadow: 0 0 0 3px #4caf50; }
+  100%    { box-shadow: none; }
+}
+@keyframes caindo {
+  0%   { transform: translateY(0) rotate(0); }
+  50%  { transform: translateY(6px) rotate(-4deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes entrando {
+  from { transform: translateY(-16px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+@keyframes vencedor {
+  50% { outline-color: #fff3c4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartao.atingido, .cartao.caindo, .cartao.entrando, .cartao.vencedor { animation: none; }
+  .barra div { transition: none; }
+}
+
+/* ---- Sprites pixel art (src/ui/sprites.ts) ---- */
+.sprite {
+  image-rendering: pixelated;
+  width: 64px;
+  height: 72px;
+}
+.sprite.grande { width: 96px; height: 108px; background: #3a355a; border-radius: 6px; }
+.cartao { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: start; width: 240px; }
+.cartao.morto .sprite { filter: grayscale(1); transform: rotate(90deg); }
+.editor-sprite { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+.editor-sprite label { display: inline-block; font-size: 14px; }
+.cartao.atingido .sprite { animation: sprite-recuo 200ms steps(2); }
+@keyframes sprite-recuo { 50% { transform: translateX(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cartao.atingido .sprite { animation: none; }
+}
+
+/* ---- Palco da batalha (src/ui/cena.ts) ---- */
+.palco {
+  position: relative;
+  height: 240px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 4px solid #14111f;
+  background-color: #1b1730;
+  background-size: 880px 240px; /* cenário de 220x60 em 4x */
+  background-repeat: repeat-x;
+  background-position: center bottom;
+  image-rendering: pixelated;
+}
+.lutador {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 72px;
+}
+.lutador.atacando { z-index: 5 !important; }
+.corpo { position: relative; width: 64px; height: 72px; }
+.corpo .sprite, .corpo .arma { position: absolute; inset: 0; width: 64px; height: 72px; image-rendering: pixelated; }
+.corpo .arma { transform-origin: 84.4% 69.4%; } /* posição da mão no sprite */
+.lutador.lado-b .corpo { transform: scaleX(-1); }
+.lutador.sumido .corpo { opacity: 0.15; }
+.lutador-nome { font-size: 11px; font-weight: bold; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+.lutador-vida { width: 48px; height: 6px; background: #14111f; border: 1px solid #14111f; margin: 2px 0; }
+.lutador-vida div { height: 100%; background: #4caf50; transition: width 300ms steps(6); }
+.lutador.caido .corpo { filter: grayscale(1); transform: rotate(90deg) translateX(18px); }
+.lutador.lado-b.caido .corpo { transform: scaleX(-1) rotate(90deg) translateX(18px); }
+.lutador.caido .lutador-nome, .lutador.caido .lutador-vida { opacity: 0.5; }
+.lutador.vencedor .corpo { animation: comemorar 600ms steps(2) infinite; }
+.lutador.lado-b.vencedor .corpo { animation-name: comemorar-b; }
+@keyframes comemorar { 50% { transform: translateY(-8px); } }
+@keyframes comemorar-b { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-8px); } }
+.fx { position: absolute; pointer-events: none; z-index: 6; }
+.fx.faisca { width: 4px; height: 4px; margin: -2px 0 0 -2px; }
+.fx.numero { position: absolute; z-index: 7; }
+.numero.esquiva { color: #fff; font-size: 14px; }
+/* projéteis: apontam para a direita; a cena gira na direção do alvo */
+.fx.fogo {
+  width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  background: #ffd23f;
+  box-shadow: inset 0 0 0 4px #ff7a2a, 0 0 0 3px #b8312f, -8px 0 0 -2px #ff7a2a;
+}
+.fx.orbe { width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #b8a8ff; box-shadow: 0 0 0 2px #6a3fa0; }
+.fx.flecha { width: 20px; height: 2px; margin: -1px 0 0 -10px; background: #7a4a22; border-right: 4px solid #d8dde6; }
+.fx.gota { width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #d22222; box-shadow: 0 0 0 1px #6a1010; }
+.fx.corte { width: 48px; height: 4px; margin: -2px 0 0 -24px; box-shadow: 0 2px 0 #14111f; }
+.fx.clarao { inset: 0; width: 100%; height: 100%; }
+.fx.vulto { width: 64px; height: 72px; }
+.fx.vulto .sprite, .fx.vulto .arma { position: absolute; inset: 0; width: 64px; height: 72px; image-rendering: pixelated; filter: brightness(0.3) sepia(1) hue-rotate(220deg); }
+.fx.presa { width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; }
+.fx.presa.cima { border-top: 14px solid #f4f4f4; }
+.fx.presa.baixo { border-bottom: 14px solid #f4f4f4; }
+.fx.cruz { width: 10px; height: 4px; margin: -2px 0 0 -5px; background: #5dff7a; }
+.fx.cruz::after { content: ""; position: absolute; left: 3px; top: -3px; width: 4px; height: 10px; background: #5dff7a; }
+.fx.faixa {
+  padding: 4px 10px;
+  background: #14111f;
+  border: 2px solid #e0a526;
+  color: #e0a526;
+  font-weight: bold;
+  font-size: 14px;
+  white-space: nowrap;
+  text-transform: uppercase;
+  z-index: 8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lutador.vencedor .corpo { animation: none; }
+  .lutador-vida div { transition: none; }
+}
