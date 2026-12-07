@@ -29,6 +29,11 @@ export class Personagem {
   get custoHabilidade(): number { return 10; }
   get habilidadeEmAliado(): boolean { return false; }
 
+  restaurar(): void {
+    this._vida = this._vidaMaxima;
+    this._energia = 30;
+  }
+
   estaVivo(): boolean {
     return this._vida > 0;
   }
