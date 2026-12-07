@@ -13,6 +13,7 @@ import { fotografar, animarDiferencas, destacarVencedores, animarEntrada } from 
 const jogo = new Jogo();
 let batalha = null;
 let participantes = [];
+let tamanhoLadoA = 0;
 // ---------- Utilidades ----------
 function elemento(id) {
     return document.getElementById(id);
@@ -175,16 +176,29 @@ function desenharLista() {
         c.classList.toggle("em-a", a.includes(c.dataset.id));
         c.classList.toggle("em-b", b.includes(c.dataset.id));
     });
+    desenharEscalacao("a", a);
+    desenharEscalacao("b", b);
+}
+// Mostra no placar os sprites de quem já foi escolhido para cada lado
+function desenharEscalacao(lado, ids) {
+    const alvo = elemento(`escalacao-${lado}`);
+    const escolhidos = ids.map(id => jogo.personagens.find(p => String(p.id) === id));
+    alvo.innerHTML = escolhidos.length
+        ? escolhidos.map((p, i) => p
+            ? `<span class="escalado"><img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt=""><span>${esc(p.nome)}</span></span>`
+            : `<span class="escalado invalido"><span>ID ${esc(ids[i])}?</span></span>`).join("")
+        : `<span class="vazio">Ninguém escolhido</span>`;
 }
 // ---------- Arena ----------
 function desenharArena(mensagens) {
     if (!batalha)
         return;
     elemento("participantes").innerHTML = participantes.map(p => cartao(p)).join("");
+    desenharHud();
     const log = elemento("log");
     for (const msg of mensagens) {
         const item = document.createElement("li");
-        item.textContent = msg;
+        item.textContent = msg.startsWith("---") ? msg.replace(/^-+\s*|\s*-+$/g, "") : msg;
         if (msg.startsWith("---"))
             item.className = "separador";
         if (msg.includes("sem energia"))
@@ -194,9 +208,37 @@ function desenharArena(mensagens) {
     log.scrollTop = log.scrollHeight;
     if (batalha.terminou()) {
         const nomes = batalha.vencedores().map(p => p.nome).join(", ");
-        elemento("resultado").textContent = `🏆 Vitória de ${nomes}!`;
+        elemento("resultado").textContent = `Vitória de ${nomes}!`;
         destacarVencedores(elemento("participantes"), batalha.vencedores());
     }
+}
+// Ícones dos efeitos ativos sob a barra de vida, com os turnos restantes
+function statusHud(p) {
+    const itens = [
+        ...(p.defendendo ? [{ icone: "🛡", texto: "Defendendo: recebe metade do dano", turnos: "" }] : []),
+        ...p.efeitos.map(e => ({ icone: e.icone, texto: `${e.nome}: ${e.descricao}`, turnos: String(e.turnos) })),
+    ];
+    if (!itens.length || !p.estaVivo())
+        return "";
+    return `<ul class="hud-status" aria-label="Efeitos de ${esc(p.nome)}">${itens.map(i => `<li title="${esc(i.texto)}"><span aria-hidden="true">${i.icone}</span><span class="visualmente-oculto">${esc(i.texto)}</span>${i.turnos ? `<b>${i.turnos}</b>` : ""}</li>`).join("")}</ul>`;
+}
+// Barras de vida no topo do palco, no estilo jogo de luta: lado A à esquerda, lado B espelhado
+function desenharHud() {
+    const linha = (p) => {
+        const pct = Math.max(0, (p.vida / p.vidaMaxima) * 100);
+        const critico = p.estaVivo() && pct <= 30 ? " critico" : "";
+        return `<div class="hud-lutador${p.estaVivo() ? "" : " fora"}${critico}">
+      <div class="hud-nome"><span>${esc(p.nome)}</span><span class="hud-numero">${p.vida}/${p.vidaMaxima}</span></div>
+      <div class="hud-vida" role="progressbar" aria-label="Vida de ${esc(p.nome)}" aria-valuemin="0" aria-valuemax="${p.vidaMaxima}" aria-valuenow="${p.vida}"><div style="width:${pct}%"></div></div>
+      <div class="hud-energia" title="Energia ${p.energia}/100"><div style="width:${p.energia}%"></div></div>
+      ${statusHud(p)}
+    </div>`;
+    };
+    const lado = (lista, classe) => `<div class="hud-lado ${classe}">${lista.map(linha).join("")}</div>`;
+    elemento("hud").innerHTML =
+        lado(participantes.slice(0, tamanhoLadoA), "hud-a") +
+            `<div class="hud-centro" aria-hidden="true">VS</div>` +
+            lado(participantes.slice(tamanhoLadoA), "hud-b");
 }
 function atualizarControles() {
     const parado = !batalha || batalha.terminou();
@@ -225,6 +267,7 @@ function iniciarBatalha() {
         finalizarCena();
         batalha = nova;
         participantes = [...ladoA, ...ladoB];
+        tamanhoLadoA = ladoA.length;
         participantes.forEach(observar);
         montarCena(elemento("palco"), ladoA, ladoB);
         elemento("arena").hidden = false;

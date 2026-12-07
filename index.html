@@ -34,10 +34,14 @@
         <button id="fim" class="secundario">Lutar até o fim</button>
       </div>
     </div>
-    <div id="palco" class="palco"></div>
+    <div class="tela-luta">
+      <div id="hud" class="hud"></div>
+      <div id="palco" class="palco"></div>
+      <p id="resultado" class="resultado" aria-live="polite"></p>
+    </div>
     <div class="arena-detalhes">
       <div class="arena-status">
-        <p id="resultado" class="resultado" aria-live="polite"></p>
+        <h3 class="subtitulo">Lutadores</h3>
         <div id="participantes" class="cartoes"></div>
       </div>
       <details class="registro" open>
@@ -48,18 +52,17 @@
   </section>
 
   <main class="layout">
-    <section class="painel">
-      <h2>Nova batalha</h2>
-      <div class="campo">
-        <label for="modo">Modo</label>
-        <select id="modo">
-          <option value="duelo">Duelo</option>
-          <option value="equipes">Equipes</option>
-          <option value="sobrevivencia">Sobrevivência</option>
-        </select>
-        <p id="ajuda-modo" class="ajuda"></p>
-      </div>
+    <section class="painel montar" aria-labelledby="t-montar">
+      <h2 id="t-montar">Montar batalha</h2>
       <div class="opcoes-batalha">
+        <div class="campo">
+          <label for="modo">Modo</label>
+          <select id="modo">
+            <option value="duelo">Duelo</option>
+            <option value="equipes">Equipes</option>
+            <option value="sobrevivencia">Sobrevivência</option>
+          </select>
+        </div>
         <div class="campo">
           <label for="ia">Comportamento da IA</label>
           <select id="ia">
@@ -69,45 +72,52 @@
           </select>
         </div>
       </div>
-      <div class="lados">
-        <div class="campo">
+      <p id="ajuda-modo" class="ajuda"></p>
+
+      <div class="placar">
+        <div class="canto canto-a">
           <label for="lado-a" id="rotulo-a">Lado A</label>
-          <input id="lado-a" type="text" inputmode="numeric" autocomplete="off">
+          <div id="escalacao-a" class="escalacao" aria-live="polite"></div>
+          <input id="lado-a" type="text" inputmode="numeric" autocomplete="off" aria-describedby="dica-ids">
         </div>
         <span class="versus" aria-hidden="true">VS</span>
-        <div class="campo" id="campo-b">
+        <div class="canto canto-b" id="campo-b">
           <label for="lado-b" id="rotulo-b">Lado B</label>
-          <input id="lado-b" type="text" inputmode="numeric" autocomplete="off">
+          <div id="escalacao-b" class="escalacao" aria-live="polite"></div>
+          <input id="lado-b" type="text" inputmode="numeric" autocomplete="off" aria-describedby="dica-ids">
         </div>
       </div>
-      <p class="ajuda">Digite os IDs ou clique em <b>Lutar como</b> nos cartões de personagens para escolher quem entra em cada lado.</p>
+      <p id="dica-ids" class="ajuda">Escolha os lutadores pelos botões dos cartões ou digite os IDs separados por vírgula.</p>
       <button id="iniciar" class="primario largo">Iniciar batalha</button>
     </section>
 
-    <section class="painel">
-      <h2>Cadastrar personagem</h2>
-      <form id="form-cadastro">
-        <div class="editor-sprite">
-          <img id="previa-sprite" class="sprite grande" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Prévia do personagem">
-          <button type="button" id="ap-sortear" class="secundario">Sortear visual</button>
-        </div>
-        <div class="grade-campos">
-          <div class="campo"><label for="id">ID</label><input id="id" type="number" min="1" required></div>
-          <div class="campo"><label for="nome">Nome</label><input id="nome" type="text" required pattern=".*\S.*" title="O nome precisa ter pelo menos uma letra ou número."></div>
-          <div class="campo"><label for="tipo">Classe</label><select id="tipo"></select></div>
-          <div class="campo"><label for="ap-pele">Pele</label><select id="ap-pele"></select></div>
-          <div class="campo"><label for="ap-cabelo">Cabelo</label><select id="ap-cabelo"></select></div>
-          <div class="campo"><label for="ap-corCabelo">Cor do cabelo</label><select id="ap-corCabelo"></select></div>
-          <div class="campo"><label for="ap-roupa">Roupa</label><select id="ap-roupa"></select></div>
-          <div class="campo"><label for="ap-corRoupa">Cor da roupa</label><select id="ap-corRoupa"></select></div>
-        </div>
-        <button type="submit" class="primario largo">Cadastrar</button>
-      </form>
-    </section>
+    <section class="painel personagens" aria-labelledby="t-personagens">
+      <div class="cabecalho-lista">
+        <h2 id="t-personagens">Personagens</h2>
+        <p class="ajuda dica-ficha">Passe o mouse ou foque um cartão para ver a ficha completa.</p>
+      </div>
 
-    <section class="painel personagens">
-      <h2>Personagens</h2>
-      <p class="ajuda dica-ficha">Passe o mouse (ou foque) em um cartão para ver a ficha completa.</p>
+      <details class="cadastro">
+        <summary>Criar personagem</summary>
+        <form id="form-cadastro">
+          <div class="editor-sprite">
+            <img id="previa-sprite" class="sprite grande" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Prévia do personagem">
+            <button type="button" id="ap-sortear" class="secundario">Sortear visual</button>
+          </div>
+          <div class="grade-campos">
+            <div class="campo"><label for="id">ID</label><input id="id" type="number" min="1" required></div>
+            <div class="campo"><label for="nome">Nome</label><input id="nome" type="text" required pattern=".*\S.*" title="O nome precisa ter pelo menos uma letra ou número."></div>
+            <div class="campo"><label for="tipo">Classe</label><select id="tipo"></select></div>
+            <div class="campo"><label for="ap-pele">Pele</label><select id="ap-pele"></select></div>
+            <div class="campo"><label for="ap-cabelo">Cabelo</label><select id="ap-cabelo"></select></div>
+            <div class="campo"><label for="ap-corCabelo">Cor do cabelo</label><select id="ap-corCabelo"></select></div>
+            <div class="campo"><label for="ap-roupa">Roupa</label><select id="ap-roupa"></select></div>
+            <div class="campo"><label for="ap-corRoupa">Cor da roupa</label><select id="ap-corRoupa"></select></div>
+          </div>
+          <button type="submit" class="primario">Cadastrar personagem</button>
+        </form>
+      </details>
+
       <div id="lista" class="cartoes"></div>
     </section>
   </main>

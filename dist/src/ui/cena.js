@@ -56,7 +56,7 @@ export function montarCena(container, ladoA, ladoB) {
             const el = document.createElement("div");
             el.className = `lutador ${classe}`;
             el.dataset.id = String(p.id);
-            const x = 8 + i * 10; // % a partir da borda do lado
+            const x = 14 + i * 9; // % a partir da borda do lado
             el.style[classe === "lado-a" ? "left" : "right"] = `${x}%`;
             el.style.bottom = i % 2 === 0 ? "12px" : "36px";
             el.style.zIndex = i % 2 === 0 ? "2" : "1";
