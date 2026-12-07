@@ -41,7 +41,7 @@ button {
   width: 200px;
   font-size: 14px;
 }
-.cartao.morto { opacity: 0.4; }
+.cartao.morto { opacity: 0.65; }
 .barra {
   background: #555;
   height: 8px;
