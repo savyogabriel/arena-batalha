@@ -9,8 +9,13 @@ const jogo = new Jogo();
 let batalha: Batalha | null = null;
 let participantes: Personagem[] = [];
 
-function elemento<T extends HTMLElement>(id: string): T {
-  return document.getElementById(id) as T;
+function elemento(id: string): HTMLElement {
+  return document.getElementById(id) as HTMLElement;
+}
+
+// Lê o valor de um input ou select
+function valor(id: string): string {
+  return (document.getElementById(id) as HTMLInputElement).value;
 }
 
 function mostrarErro(e: unknown): void {
@@ -53,17 +58,17 @@ function desenharArena(mensagens: string[]): void {
   }
 }
 
-const ajudas: Record<string, string[]> = {
+const ajudas: { [modo: string]: string[] } = {
   duelo: ["Dois personagens lutam entre si.", "ID do lutador 1", "ID do lutador 2"],
   equipes: ["Duas equipes se enfrentam.", "IDs da equipe A (ex.: 1,2)", "IDs da equipe B (ex.: 3,4)"],
   sobrevivencia: ["Um herói enfrenta inimigos, um de cada vez, e recupera 20 de vida a cada vitória.", "ID do herói", "IDs dos inimigos (ex.: 2,3,4)"],
 };
 
 function atualizarAjuda(): void {
-  const [texto, a, b] = ajudas[elemento<HTMLSelectElement>("modo").value];
+  const [texto, a, b] = ajudas[valor("modo")];
   elemento("ajuda-modo").textContent = texto;
-  elemento<HTMLInputElement>("lado-a").placeholder = a;
-  elemento<HTMLInputElement>("lado-b").placeholder = b;
+  (elemento("lado-a") as HTMLInputElement).placeholder = a;
+  (elemento("lado-b") as HTMLInputElement).placeholder = b;
 }
 
 function criarBatalha(modo: string, ladoA: Personagem[], ladoB: Personagem[]): Batalha {
@@ -77,9 +82,9 @@ elemento("form-cadastro").addEventListener("submit", evento => {
   limparErro();
   try {
     jogo.criar(
-      elemento<HTMLSelectElement>("tipo").value,
-      Number(elemento<HTMLInputElement>("id").value),
-      elemento<HTMLInputElement>("nome").value
+      valor("tipo"),
+      Number(valor("id")),
+      valor("nome")
     );
     desenharLista();
   } catch (e) {
@@ -90,9 +95,9 @@ elemento("form-cadastro").addEventListener("submit", evento => {
 elemento("iniciar").addEventListener("click", () => {
   limparErro();
   try {
-    const modo = elemento<HTMLSelectElement>("modo").value;
-    const ladoA = jogo.buscarVarios(elemento<HTMLInputElement>("lado-a").value);
-    const ladoB = jogo.buscarVarios(elemento<HTMLInputElement>("lado-b").value);
+    const modo = valor("modo");
+    const ladoA = jogo.buscarVarios(valor("lado-a"));
+    const ladoB = jogo.buscarVarios(valor("lado-b"));
     batalha = criarBatalha(modo, ladoA, ladoB);
     participantes = [...ladoA, ...ladoB];
     elemento("arena").hidden = false;
