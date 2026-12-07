@@ -235,7 +235,7 @@ function desenharArena(mensagens: string[]): void {
   log.scrollTop = log.scrollHeight;
   if (batalha.terminou()) {
     const nomes = batalha.vencedores().map(p => p.nome).join(", ");
-    elemento("resultado").textContent = `Vitória de ${nomes}!`;
+    elemento("resultado").textContent = batalha.empatou() ? "Empate!" : `Vitória de ${nomes}!`;
     destacarVencedores(elemento("participantes"), batalha.vencedores());
   }
 }

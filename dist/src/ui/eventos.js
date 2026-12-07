@@ -1,5 +1,6 @@
 let gravacao = null;
 let profundidade = 0; // evita anotar a mesma ação duas vezes (habilidade que chama atacar)
+let emGolpe = 0; // receberDano chama perderVida por dentro: o dano já é anotado como golpe
 const observados = new WeakSet();
 export function observar(p) {
     if (observados.has(p))
@@ -36,13 +37,21 @@ export function observar(p) {
         return msg;
     };
     p.receberDano = dano => {
-        const valor = receberDano(dano);
+        emGolpe++;
+        let valor;
+        try {
+            valor = receberDano(dano);
+        }
+        finally {
+            emGolpe--;
+        }
         gravacao?.push({ tipo: "dano", alvo: p, valor, vivo: p.estaVivo(), direto: false });
         return valor;
     };
     p.perderVida = quantia => {
         const valor = perderVida(quantia);
-        gravacao?.push({ tipo: "dano", alvo: p, valor, vivo: p.estaVivo(), direto: true });
+        if (emGolpe === 0)
+            gravacao?.push({ tipo: "dano", alvo: p, valor, vivo: p.estaVivo(), direto: true });
         return valor;
     };
     p.curar = quantia => {
@@ -59,6 +68,7 @@ export function gravar(executar) {
     const eventos = [];
     gravacao = eventos;
     profundidade = 0;
+    emGolpe = 0;
     try {
         return { resultado: executar(), eventos };
     }

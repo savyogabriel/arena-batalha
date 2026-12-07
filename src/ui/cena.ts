@@ -3,6 +3,10 @@ import { Personagem } from "../modelo/Personagem.js";
 import { Evento } from "./eventos.js";
 import { aparenciaDe, spriteURL, armaURL } from "./sprites.js";
 
+function esc(texto: string): string {
+  return texto.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+
 let fundoURL = "";
 
 function desenharFundo(): string {
@@ -65,10 +69,10 @@ export function montarCena(container: HTMLElement, ladoA: Personagem[], ladoB: P
       el.style.bottom = i % 2 === 0 ? "12px" : "36px";
       el.style.zIndex = i % 2 === 0 ? "2" : "1";
       el.innerHTML = `
-        <span class="lutador-nome">${p.nome}</span>
+        <span class="lutador-nome">${esc(p.nome)}</span>
         <div class="lutador-vida"><div></div></div>
         <div class="corpo">
-          <img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe, false)}" alt="${p.nome}">
+          <img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe, false)}" alt="${esc(p.nome)}">
           ${armaURL(p.classe) ? `<img class="arma" src="${armaURL(p.classe)}" alt="">` : ""}
         </div>`;
       container.appendChild(el);

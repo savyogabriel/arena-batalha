@@ -11,11 +11,18 @@ export class Batalha {
     get rodada() { return this._rodada; }
     get estrategia() { return this._estrategia; }
     set estrategia(e) { this._estrategia = e; }
+    // Ninguém consegue derrotar ninguém: a batalha acaba empatada no limite de rodadas
+    empatou() {
+        return this._rodada >= Batalha.LIMITE_RODADAS && !this.acabouPorDerrota();
+    }
     terminou() {
+        return this.acabouPorDerrota() || this._rodada >= Batalha.LIMITE_RODADAS;
+    }
+    acabouPorDerrota() {
         return this.lados().filter(lado => this.vivos(lado).length > 0).length < 2;
     }
     vencedores() {
-        if (!this.terminou())
+        if (!this.acabouPorDerrota())
             return [];
         const lado = this.lados().find(l => this.vivos(l).length > 0);
         return lado ? this.vivos(lado) : [];
@@ -50,7 +57,10 @@ export class Batalha {
                 this.depoisDaAcao(mensagens);
             }
         }
-        if (this.terminou()) {
+        if (this.empatou()) {
+            mensagens.push(`Fim! Empate após ${Batalha.LIMITE_RODADAS} rodadas: ninguém conseguiu vencer.`);
+        }
+        else if (this.terminou()) {
             mensagens.push(`Fim! Vencedor(es): ${this.vencedores().map(p => p.nome).join(", ")}`);
         }
         this._log.push(...mensagens);
@@ -58,7 +68,7 @@ export class Batalha {
     }
     lutarAteOFim() {
         const mensagens = [];
-        while (!this.terminou() && this._rodada < 100) {
+        while (!this.terminou()) {
             mensagens.push(...this.proximaRodada());
         }
         return mensagens;
@@ -80,3 +90,4 @@ export class Batalha {
         return p.atacar(d.alvo);
     }
 }
+Batalha.LIMITE_RODADAS = 100;

@@ -18,6 +18,7 @@ import { Necromante } from "../src/modelo/Necromante.js";
 import { Veneno, Atordoado, Escudo } from "../src/modelo/Efeitos.js";
 import { EQUIPAMENTOS, equipamentoPorNome } from "../src/modelo/Equipamento.js";
 import { IAAgressiva, IADefensiva, IAAleatoria } from "../src/modelo/Estrategias.js";
+import { observar, gravar } from "../src/ui/eventos.js";
 import { BatalhaEquipes } from "../src/modelo/batalhas/BatalhaEquipes.js";
 
 let falhas = 0;
@@ -215,7 +216,7 @@ teste("Estratégias sempre devolvem uma ação válida", () => {
     const b = new BatalhaEquipes([new Curandeiro(1, "C"), new Paladino(2, "P")], [new Ninja(3, "N"), new Necromante(4, "X")]);
     b.estrategia = ia;
     b.lutarAteOFim();
-    esperar(b.terminou() || b.rodada === 100, `${ia.nome} travou a batalha`);
+    esperar(b.terminou(), `${ia.nome} travou a batalha`);
   }
 });
 
@@ -228,6 +229,44 @@ teste("IA que tenta a habilidade sem energia perde a vez", () => {
   duelo.proximaRodada(); // 30 de energia: a bola de fogo funciona
   const mensagens = duelo.proximaRodada(); // 10 de energia: falha
   esperar(mensagens.some(m => m.includes("sem energia e perdeu a vez")), "deveria avisar que perdeu a vez");
+});
+
+teste("Golpe gera um único evento de dano na cena", () => {
+  const a = new Guerreiro(1, "A"), b = new Mago(2, "B");
+  observar(a); observar(b);
+  const { eventos } = gravar(() => a.atacar(b));
+  esperar(eventos.filter(e => e.tipo === "dano").length === 1, "o dano foi anotado mais de uma vez");
+  const veneno = gravar(() => b.perderVida(5)).eventos;
+  esperar(veneno.length === 1 && veneno[0].tipo === "dano" && veneno[0].direto, "dano direto deveria ser anotado");
+});
+
+teste("Crítico do Arqueiro causa o dobro do ataque em um só golpe", () => {
+  const arq = new Arqueiro(1, "A");
+  arq.chanceCritico = 1;
+  const alvo = new Guerreiro(2, "G"); // defesa 5
+  arq.atacar(alvo);
+  esperar(alvo.vida === alvo.vidaMaxima - (arq.ataque * 2 - 5), `dano errado: ${alvo.vidaMaxima - alvo.vida}`);
+});
+
+teste("Batalha sem dano termina empatada no limite de rodadas", () => {
+  const a = new Curandeiro(1, "A"), b = new Curandeiro(2, "B");
+  for (const p of [a, b]) { p.equipar(equipamentoPorNome("Amuleto de proteção")!); p.equipar(equipamentoPorNome("Armadura de placas")!); }
+  // defesa 4 não basta contra ataque 8: usa uma IA que só defende para ninguém sofrer dano
+  const duelo = new Duelo(a, b);
+  duelo.estrategia = { nome: "Passiva", decidir: p => ({ tipo: "defender", alvo: p }) };
+  const msgs = duelo.lutarAteOFim();
+  esperar(duelo.terminou() && duelo.empatou(), "deveria terminar empatada");
+  esperar(duelo.vencedores().length === 0, "empate não tem vencedor");
+  esperar(msgs.some(m => m.includes("Empate")), "deveria avisar o empate");
+});
+
+teste("ID precisa ser inteiro maior que zero", () => {
+  const jogo = new Jogo();
+  for (const id of [0, -1, 1.5, NaN]) {
+    let falhou = false;
+    try { jogo.criar("Mago", id, "X"); } catch { falhou = true; }
+    esperar(falhou, `aceitou o ID ${id}`);
+  }
 });
 
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);

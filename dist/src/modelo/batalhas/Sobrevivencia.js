@@ -23,11 +23,11 @@ export class Sobrevivencia extends Batalha {
         const inimigo = this._inimigos[this._atual];
         return inimigo ? [[this._heroi], [inimigo]] : [[this._heroi], []];
     }
-    terminou() {
+    acabouPorDerrota() {
         return !this._heroi.estaVivo() || this._atual >= this._inimigos.length;
     }
     vencedores() {
-        if (!this.terminou())
+        if (!this.acabouPorDerrota())
             return [];
         return this._heroi.estaVivo() ? [this._heroi] : [this._inimigos[this._atual]];
     }

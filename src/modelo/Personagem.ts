@@ -191,7 +191,7 @@ export class Personagem {
     this._efeitos = this._efeitos.filter(e => !e.acabou());
   }
 
-  private verificarSeVivo(): void {
+  protected verificarSeVivo(): void {
     if (!this.estaVivo()) {
       throw new JogadorDerrotadoError(this.nome);
     }

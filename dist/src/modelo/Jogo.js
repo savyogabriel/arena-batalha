@@ -13,8 +13,8 @@ export class Jogo {
     }
     // Cria o personagem pelo nome do tipo e já cadastra
     criar(tipo, id, nome) {
-        if (nome.trim() === "" || isNaN(id)) {
-            throw new Error("Informe um ID numérico e um nome.");
+        if (nome.trim() === "" || !Number.isInteger(id) || id < 1) {
+            throw new Error("Informe um ID inteiro maior que zero e um nome.");
         }
         const personagem = criarPersonagem(tipo, id, nome);
         this.cadastrar(personagem);

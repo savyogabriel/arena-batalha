@@ -16,9 +16,10 @@ export class Arqueiro extends Personagem {
 
   atacar(alvo: Personagem): string {
     if (Math.random() < this._chanceCritico) {
-      super.atacar(alvo);
-      const extra = alvo.receberDano(this.ataque);
-      return `${this.nome} acertou um CRÍTICO em ${alvo.nome}! (+${extra} de dano extra)`;
+      this.verificarSeVivo();
+      this.recarregarEnergia(10);
+      const dano = alvo.receberDano(this.ataque * 2);
+      return `${this.nome} acertou um CRÍTICO em ${alvo.nome} e causou ${dano} de dano!`;
     }
     return super.atacar(alvo);
   }

@@ -6,6 +6,7 @@ export abstract class Batalha {
   private _log: string[] = [];
   private _rodada: number = 0;
   private _estrategia: Estrategia = new IAAgressiva();
+  static readonly LIMITE_RODADAS = 100;
 
   constructor(participantes: Personagem[]) {
     participantes.forEach(p => p.restaurar());
@@ -20,12 +21,21 @@ export abstract class Batalha {
   // Os lados que estão lutando agora
   protected abstract lados(): Personagem[][];
 
+  // Ninguém consegue derrotar ninguém: a batalha acaba empatada no limite de rodadas
+  empatou(): boolean {
+    return this._rodada >= Batalha.LIMITE_RODADAS && !this.acabouPorDerrota();
+  }
+
   terminou(): boolean {
+    return this.acabouPorDerrota() || this._rodada >= Batalha.LIMITE_RODADAS;
+  }
+
+  protected acabouPorDerrota(): boolean {
     return this.lados().filter(lado => this.vivos(lado).length > 0).length < 2;
   }
 
   vencedores(): Personagem[] {
-    if (!this.terminou()) return [];
+    if (!this.acabouPorDerrota()) return [];
     const lado = this.lados().find(l => this.vivos(l).length > 0);
     return lado ? this.vivos(lado) : [];
   }
@@ -56,7 +66,9 @@ export abstract class Batalha {
         this.depoisDaAcao(mensagens);
       }
     }
-    if (this.terminou()) {
+    if (this.empatou()) {
+      mensagens.push(`Fim! Empate após ${Batalha.LIMITE_RODADAS} rodadas: ninguém conseguiu vencer.`);
+    } else if (this.terminou()) {
       mensagens.push(`Fim! Vencedor(es): ${this.vencedores().map(p => p.nome).join(", ")}`);
     }
     this._log.push(...mensagens);
@@ -65,7 +77,7 @@ export abstract class Batalha {
 
   lutarAteOFim(): string[] {
     const mensagens: string[] = [];
-    while (!this.terminou() && this._rodada < 100) {
+    while (!this.terminou()) {
       mensagens.push(...this.proximaRodada());
     }
     return mensagens;
