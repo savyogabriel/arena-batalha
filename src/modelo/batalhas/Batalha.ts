@@ -33,7 +33,7 @@ export abstract class Batalha {
     for (const aliados of lados) {
       for (const personagem of aliados) {
         if (!personagem.estaVivo() || this.terminou()) continue;
-        const inimigos = lados.filter(l => l !== aliados).flat();
+        const inimigos = this.inimigosDe(aliados);
         if (this.vivos(inimigos).length === 0) continue;
         mensagens.push(this.agir(personagem, aliados, inimigos));
       }
@@ -72,7 +72,25 @@ export abstract class Batalha {
     return lista.filter(p => p.estaVivo());
   }
 
+  // Junta os personagens de todos os outros lados
+  private inimigosDe(aliados: Personagem[]): Personagem[] {
+    const inimigos: Personagem[] = [];
+    for (const lado of this.lados()) {
+      if (lado !== aliados) {
+        inimigos.push(...lado);
+      }
+    }
+    return inimigos;
+  }
+
+  // Escolhe o personagem com menos vida
   private maisFraco(lista: Personagem[]): Personagem {
-    return lista.reduce((a, b) => (b.vida < a.vida ? b : a));
+    let escolhido = lista[0];
+    for (const p of lista) {
+      if (p.vida < escolhido.vida) {
+        escolhido = p;
+      }
+    }
+    return escolhido;
   }
 }
