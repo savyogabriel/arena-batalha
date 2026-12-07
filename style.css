@@ -1,0 +1,56 @@
+body {
+  font-family: Arial, sans-serif;
+  background: #1e1b2e;
+  color: #eee;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+}
+section {
+  background: #2b2740;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+input, select, button {
+  padding: 6px 10px;
+  margin: 4px 4px 4px 0;
+  border-radius: 4px;
+  border: none;
+}
+button {
+  background: #e0a526;
+  cursor: pointer;
+  font-weight: bold;
+}
+.erro {
+  background: #a33;
+  padding: 8px;
+  border-radius: 4px;
+}
+.erro:empty { display: none; }
+.cartoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cartao {
+  background: #3a355a;
+  border-radius: 6px;
+  padding: 8px;
+  width: 200px;
+  font-size: 14px;
+}
+.cartao.morto { opacity: 0.4; }
+.barra {
+  background: #555;
+  height: 8px;
+  border-radius: 4px;
+}
+.barra div {
+  background: #4caf50;
+  height: 100%;
+  border-radius: 4px;
+}
+.resultado { font-size: 20px; color: #e0a526; }
+#log { max-height: 300px; overflow-y: auto; font-size: 14px; }

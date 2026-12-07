@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arena de Batalha 2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>⚔️ Arena de Batalha 2.0</h1>
+  <p id="erro" class="erro"></p>
+
+  <section>
+    <h2>Cadastrar personagem</h2>
+    <form id="form-cadastro">
+      <input id="id" type="number" placeholder="ID">
+      <input id="nome" type="text" placeholder="Nome">
+      <select id="tipo"></select>
+      <button type="submit">Cadastrar</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Personagens</h2>
+    <div id="lista" class="cartoes"></div>
+  </section>
+
+  <section>
+    <h2>Nova batalha</h2>
+    <select id="modo">
+      <option value="duelo">Duelo</option>
+      <option value="equipes">Equipes</option>
+      <option value="sobrevivencia">Sobrevivência</option>
+    </select>
+    <p id="ajuda-modo"></p>
+    <input id="lado-a" type="text">
+    <input id="lado-b" type="text">
+    <button id="iniciar">Iniciar batalha</button>
+  </section>
+
+  <section id="arena" hidden>
+    <h2 id="titulo-arena"></h2>
+    <div id="participantes" class="cartoes"></div>
+    <button id="rodada">Próxima rodada</button>
+    <button id="fim">Lutar até o fim</button>
+    <p id="resultado" class="resultado"></p>
+    <ul id="log"></ul>
+  </section>
+
+  <script type="module" src="dist/src/ui/app.js"></script>
+</body>
+</html>
