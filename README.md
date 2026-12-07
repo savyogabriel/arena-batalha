@@ -46,6 +46,15 @@ e mostradas em uma faixa vermelha no topo da página.
 - Habilidade que atua em aliado (Curandeiro), não só em inimigo.
 - A arena mostra barra de vida, energia e o histórico de cada rodada.
 
+## Novidades da versão 3
+
+- **Defender**: nova ação da IA; recebe metade do dano até o próximo turno e ganha +15 de energia.
+- **Efeitos de status** (`Efeitos.ts`, classe abstrata `Efeito`): Veneno, Queimadura, Atordoado e Escudo.
+- **Equipamentos** (`Equipamento.ts`, interface `Equipavel`): até 2 por personagem.
+- **Novas classes**: Paladino (escudo divino em aliado) e Necromante (maldição com veneno e roubo de energia).
+- **IA por estratégia** (padrão Strategy, `Estrategias.ts`): Agressiva, Defensiva e Aleatória. A Aleatória não confere a energia: quando tenta a habilidade sem energia, a batalha captura o `EnergiaInsuficienteError` e o personagem perde a vez (aparece em vermelho no registro).
+- **Ficha** completa ao passar o mouse sobre um cartão.
+
 ## Diagrama de classes
 
 ```mermaid
