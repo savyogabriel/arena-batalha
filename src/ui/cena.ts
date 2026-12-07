@@ -210,7 +210,10 @@ function clarao(cor: string): void {
 }
 
 function faixa(texto: string): void {
-  const p = { x: Math.round((palco as HTMLElement).clientWidth / 2), y: 8 };
+  // Fica logo abaixo do HUD (placar e barras de vida), que cobre o topo do palco
+  const hud = (palco as HTMLElement).closest(".tela-luta")?.querySelector<HTMLElement>(".hud");
+  const topo = hud ? hud.getBoundingClientRect().bottom - (palco as HTMLElement).getBoundingClientRect().top : 0;
+  const p = { x: Math.round((palco as HTMLElement).clientWidth / 2), y: Math.max(8, Math.round(topo) + 6) };
   const b = efeitoAnimado("faixa", p, [
     { transform: "translate(-50%,-12px)", opacity: 0 },
     { transform: "translate(-50%,0)", opacity: 1, offset: 0.15 },
