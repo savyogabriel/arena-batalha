@@ -22,7 +22,7 @@ export abstract class Batalha {
   vencedores(): Personagem[] {
     if (!this.terminou()) return [];
     const lado = this.lados().find(l => this.vivos(l).length > 0);
-    return lado ?? [];
+    return lado ? this.vivos(lado) : [];
   }
 
   proximaRodada(): string[] {
