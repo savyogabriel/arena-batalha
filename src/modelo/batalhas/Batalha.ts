@@ -34,6 +34,7 @@ export abstract class Batalha {
       for (const personagem of aliados) {
         if (!personagem.estaVivo() || this.terminou()) continue;
         const inimigos = lados.filter(l => l !== aliados).flat();
+        if (this.vivos(inimigos).length === 0) continue;
         mensagens.push(this.agir(personagem, aliados, inimigos));
       }
     }

@@ -28,6 +28,15 @@ export class Sobrevivencia extends Batalha {
     return inimigo ? [[this._heroi], [inimigo]] : [[this._heroi], []];
   }
 
+  terminou(): boolean {
+    return !this._heroi.estaVivo() || this._atual >= this._inimigos.length;
+  }
+
+  vencedores(): Personagem[] {
+    if (!this.terminou()) return [];
+    return this._heroi.estaVivo() ? [this._heroi] : [this._inimigos[this._atual]];
+  }
+
   proximaRodada(): string[] {
     const mensagens = super.proximaRodada();
     const inimigo = this._inimigos[this._atual];
