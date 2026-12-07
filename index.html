@@ -24,7 +24,7 @@
     </button>
   </header>
 
-  <p id="erro" class="erro" role="alert"></p>
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
 
   <section id="arena" class="painel arena" hidden>
     <div class="arena-cabecalho">
@@ -83,7 +83,7 @@
         </div>
         <div class="grade-campos">
           <div class="campo"><label for="id">ID</label><input id="id" type="number" min="1" required></div>
-          <div class="campo"><label for="nome">Nome</label><input id="nome" type="text" required></div>
+          <div class="campo"><label for="nome">Nome</label><input id="nome" type="text" required pattern=".*\S.*" title="O nome precisa ter pelo menos uma letra ou número."></div>
           <div class="campo"><label for="tipo">Classe</label><select id="tipo"></select></div>
           <div class="campo"><label for="ap-pele">Pele</label><select id="ap-pele"></select></div>
           <div class="campo"><label for="ap-cabelo">Cabelo</label><select id="ap-cabelo"></select></div>

@@ -2,6 +2,7 @@ import { Jogo } from "../modelo/Jogo.js";
 import { Duelo } from "../modelo/batalhas/Duelo.js";
 import { BatalhaEquipes } from "../modelo/batalhas/BatalhaEquipes.js";
 import { Sobrevivencia } from "../modelo/batalhas/Sobrevivencia.js";
+import { JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError, BatalhaInvalidaError } from "../modelo/Erros.js";
 import { OPCOES, CAMPOS, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
 import { observar, gravar } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena } from "./cena.js";
@@ -16,11 +17,61 @@ function elemento(id) {
 function valor(id) {
     return document.getElementById(id).value;
 }
+// Exibe uma notificação toast temporária no canto da tela
+function mostrarToast(titulo, detalhe = "", tipo = "erro") {
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${tipo}`;
+    toast.setAttribute("role", tipo === "erro" ? "alert" : "status");
+    const forte = document.createElement("strong");
+    forte.className = "toast-titulo";
+    forte.textContent = titulo;
+    toast.appendChild(forte);
+    if (detalhe) {
+        const texto = document.createElement("span");
+        texto.className = "toast-detalhe";
+        texto.textContent = detalhe;
+        toast.appendChild(texto);
+    }
+    toast.addEventListener("click", () => fecharToast(toast));
+    elemento("toasts").appendChild(toast);
+    setTimeout(() => fecharToast(toast), detalhe ? 6000 : 4000);
+}
+function fecharToast(toast) {
+    if (toast.classList.contains("saindo"))
+        return;
+    toast.classList.add("saindo");
+    setTimeout(() => toast.remove(), 250);
+}
+// Converte erros do modelo em mensagens amigáveis: o que houve e como resolver
+function traduzirErro(e) {
+    if (e instanceof JogadorDuplicadoError) {
+        return { titulo: "Esse ID já está em uso", detalhe: "Escolha outro número para o novo personagem." };
+    }
+    if (e instanceof JogadorNaoEncontradoError) {
+        const id = e.message.match(/ID (\S+)/)?.[1];
+        return id && id !== "NaN"
+            ? { titulo: `Nenhum personagem com ID ${id}`, detalhe: "Confira os IDs na lista de personagens cadastrados." }
+            : { titulo: "ID inválido", detalhe: "Use apenas números separados por vírgula, como 1, 2, 3." };
+    }
+    if (e instanceof BatalhaInvalidaError) {
+        const motivo = e.message.replace(/^Batalha inválida:\s*/, "");
+        return { titulo: "Não dá para iniciar essa batalha", detalhe: motivo.charAt(0).toUpperCase() + motivo.slice(1) };
+    }
+    if (e instanceof JogadorDerrotadoError) {
+        return { titulo: "Personagem fora de combate", detalhe: e.message };
+    }
+    if (e instanceof EnergiaInsuficienteError) {
+        return { titulo: "Energia insuficiente", detalhe: e.message };
+    }
+    console.error(e);
+    return { titulo: "Algo deu errado", detalhe: "Tente novamente. Se persistir, recarregue a página." };
+}
 function mostrarErro(e) {
-    elemento("erro").textContent = e instanceof Error ? e.message : String(e);
+    const { titulo, detalhe } = traduzirErro(e);
+    mostrarToast(titulo, detalhe, "erro");
 }
 function limparErro() {
-    elemento("erro").textContent = "";
+    elemento("toasts").querySelectorAll(".toast-erro").forEach(t => fecharToast(t));
 }
 function cartao(p, escolher = false) {
     const porcentagem = (p.vida / p.vidaMaxima) * 100;
@@ -149,8 +200,12 @@ elemento("iniciar").addEventListener("click", () => {
     limparErro();
     try {
         const modo = valor("modo");
-        const ladoA = jogo.buscarVarios(valor("lado-a"));
-        const ladoB = jogo.buscarVarios(valor("lado-b"));
+        // Lutam cópias: o cadastro não é afetado. O mesmo ID vira a mesma cópia,
+        // para as regras de batalha ainda detectarem personagem repetido.
+        const copias = new Map();
+        const copia = (p) => copias.get(p) ?? copias.set(p, p.clonar()).get(p);
+        const ladoA = jogo.buscarVarios(valor("lado-a")).map(copia);
+        const ladoB = jogo.buscarVarios(valor("lado-b")).map(copia);
         batalha = criarBatalha(modo, ladoA, ladoB);
         participantes = [...ladoA, ...ladoB];
         participantes.forEach(observar);

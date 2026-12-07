@@ -18,6 +18,10 @@ export class Personagem {
     get descricaoHabilidade() { return "Sem habilidade especial."; }
     get custoHabilidade() { return 10; }
     get habilidadeEmAliado() { return false; }
+    // Cópia independente, para lutar sem alterar o personagem cadastrado
+    clonar() {
+        return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+    }
     restaurar() {
         this._vida = this._vidaMaxima;
         this._energia = 30;

@@ -29,6 +29,11 @@ export class Personagem {
   get custoHabilidade(): number { return 10; }
   get habilidadeEmAliado(): boolean { return false; }
 
+  // Cópia independente, para lutar sem alterar o personagem cadastrado
+  clonar(): this {
+    return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+  }
+
   restaurar(): void {
     this._vida = this._vidaMaxima;
     this._energia = 30;
