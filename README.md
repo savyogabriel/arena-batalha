@@ -1,19 +1,47 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Arena de Batalha — banner animado em pixel art" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://savyogabriel.github.io/arena-batalha/"><img src="https://img.shields.io/badge/%E2%96%B6%20JOGAR-AGORA-f0b847?style=for-the-badge&labelColor=15121f" alt="Jogar agora"></a>
+  <img src="https://img.shields.io/badge/TypeScript-2f6fd6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=15121f" alt="TypeScript">
+  <img src="https://img.shields.io/badge/HTML%20%2B%20CSS-c8362b?style=for-the-badge&logo=html5&logoColor=white&labelColor=15121f" alt="HTML e CSS">
+  <img src="https://img.shields.io/badge/testes-passando-4fc069?style=for-the-badge&labelColor=15121f" alt="Testes passando">
+</p>
+
+<p align="center"><b>⚔️ Cadastre heróis · escolha o modo · assista à luta rodada a rodada ⚔️</b></p>
+
 # Arena de Batalha 2.0
 
-## Identificação
+## 🌐 Publicação
+
+<p align="center">
+  <a href="https://savyogabriel.github.io/arena-batalha/"><b>🎮 Jogue agora: savyogabriel.github.io/arena-batalha</b></a>
+</p>
+
+O JavaScript compilado (`dist/`) fica no repositório para o GitHub Pages servir a página.
+Depois de alterar o código, rode `npm run build` antes do commit.
+
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 🛡️ Identificação
 
 | Integrante | GitHub | Responsabilidade |
 |---|---|---|
 | Sávyo Gabriel | [savyogabriel](https://github.com/savyogabriel) | Todas (trabalho individual) |
 
-## Descrição
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 📜 Descrição
 
 Jogo de batalha em fantasia medieval, feito em TypeScript, HTML e CSS. O jogador cadastra personagens,
 escolhe um modo de batalha e acompanha a luta rodada a rodada. Em cada rodada o sistema decide a ação de
 cada personagem: usa a habilidade especial quando há energia e, se não houver, faz um ataque normal
 (que recupera 10 de energia).
 
-## Funcionalidades
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 🎮 Funcionalidades
 
 ### Personagens
 
@@ -40,13 +68,17 @@ Todo personagem começa com 30 de energia.
 `EnergiaInsuficienteError` e `BatalhaInvalidaError`. Todas são capturadas com `try/catch` na interface
 e mostradas em uma faixa vermelha no topo da página.
 
-## Diferenciais criativos
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## ✨ Diferenciais criativos
 
 - Sistema de energia: atacar recarrega, a habilidade gasta.
 - Habilidade que atua em aliado (Curandeiro), não só em inimigo.
 - A arena mostra barra de vida, energia e o histórico de cada rodada.
 
-## Novidades da versão 3
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 🆕 Novidades da versão 3
 
 - **Defender**: nova ação da IA; recebe metade do dano até o próximo turno e ganha +15 de energia.
 - **Efeitos de status** (`Efeitos.ts`, classe abstrata `Efeito`): Veneno, Queimadura, Atordoado e Escudo.
@@ -55,10 +87,18 @@ e mostradas em uma faixa vermelha no topo da página.
 - **IA por estratégia** (padrão Strategy, `Estrategias.ts`): Agressiva, Defensiva e Aleatória. A Aleatória não confere a energia: quando tenta a habilidade sem energia, a batalha captura o `EnergiaInsuficienteError` e o personagem perde a vez (aparece em vermelho no registro).
 - **Ficha** completa ao passar o mouse sobre um cartão.
 
-## Diagrama de classes
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 🧩 Diagrama de classes
+
+O diagrama foi dividido em três partes para ficar legível. As regras de negócio ficam em `src/modelo/`;
+a interface fica em `src/ui/`.
+
+### 1. Personagens, efeitos e equipamentos
 
 ```mermaid
 classDiagram
+    direction TB
     class Personagem {
         -_id: number
         -_nome: string
@@ -66,56 +106,135 @@ classDiagram
         -_vidaMaxima: number
         -_ataque: number
         -_energia: number
+        -_efeitos: Efeito[]
+        -_equipamentos: Equipavel[]
         +atacar(alvo) string
         +usarHabilidade(alvo) string
         #efeitoHabilidade(alvo) string
+        +defender() string
         +receberDano(dano) number
         +curar(valor) number
-        +restaurar()
+        +adicionarEfeito(efeito)
+        +equipar(item)
+        +alvoDeApoio(aliados) Personagem
         +estaVivo() boolean
+        +clonar() Personagem
     }
+    class Guerreiro { +defesa = 5 }
+    class Mago
+    class Arqueiro { +atacar(alvo) crítico 30% }
+    class Vampiro { -sugar(dano) }
+    class Ninja { +receberDano(dano) esquiva 25% }
+    class Curandeiro { +alvoDeApoio(aliados) }
+    class Paladino { +alvoDeApoio(aliados) }
+    class Necromante
+
     Personagem <|-- Guerreiro
     Personagem <|-- Mago
     Personagem <|-- Arqueiro
     Personagem <|-- Vampiro
     Personagem <|-- Ninja
     Personagem <|-- Curandeiro
+    Personagem <|-- Paladino
+    Personagem <|-- Necromante
 
+    class Efeito {
+        <<abstract>>
+        #turnos: number
+        +nome* string
+        +icone* string
+        +aplicarNoTurno(p) string
+    }
+    Efeito <|-- Veneno
+    Efeito <|-- Queimadura
+    Efeito <|-- Atordoado
+    Efeito <|-- Escudo
+    class Escudo { +absorver(dano) number }
+
+    class Equipavel {
+        <<interface>>
+        +nome: string
+        +bonusAtaque: number
+        +bonusVida: number
+        +bonusDefesa: number
+        +descricao() string
+    }
+    Equipavel <|.. Equipamento
+
+    Personagem "1" *-- "0..*" Efeito : sofre
+    Personagem "1" o-- "0..2" Equipavel : usa
+    Necromante ..> Veneno : aplica
+    Mago ..> Queimadura : aplica
+    Paladino ..> Escudo : aplica
+    Guerreiro ..> Atordoado : aplica
+    Ninja ..> Veneno : aplica
+```
+
+### 2. Batalhas e IA (padrão Strategy)
+
+```mermaid
+classDiagram
+    direction LR
     class Jogo {
         -_personagens: Personagem[]
         +criar(tipo, id, nome) Personagem
         +cadastrar(personagem)
+        +remover(id)
         +buscar(id) Personagem
         +buscarVarios(ids) Personagem[]
     }
-    Jogo o-- Personagem
-
     class Batalha {
         <<abstract>>
         -_log: string[]
         -_rodada: number
-        #lados() Personagem[][]
+        -_estrategia: Estrategia
+        +nome* string
+        #lados()* Personagem[][]
         +proximaRodada() string[]
         +lutarAteOFim() string[]
         +terminou() boolean
+        +empatou() boolean
         +vencedores() Personagem[]
-        #agir(p, aliados, inimigos) string
+        -executar(p, decisao) string
+    }
+    class Sobrevivencia {
+        #acabouPorDerrota() boolean
+        #depoisDaAcao(mensagens)
     }
     Batalha <|-- Duelo
     Batalha <|-- BatalhaEquipes
     Batalha <|-- Sobrevivencia
-    Batalha --> Personagem
 
+    class Estrategia {
+        <<interface>>
+        +nome: string
+        +decidir(p, aliados, inimigos) Decisao
+    }
+    Estrategia <|.. IAAgressiva
+    Estrategia <|.. IADefensiva
+    Estrategia <|.. IAAleatoria
+
+    Jogo "1" o-- "*" Personagem : cadastra
+    Batalha "1" --> "2..*" Personagem : cópias
+    Batalha "1" o-- "1" Estrategia : decide com
+```
+
+### 3. Exceções personalizadas
+
+```mermaid
+classDiagram
+    direction LR
     Error <|-- JogadorDuplicadoError
     Error <|-- JogadorNaoEncontradoError
     Error <|-- JogadorDerrotadoError
     Error <|-- EnergiaInsuficienteError
     Error <|-- BatalhaInvalidaError
+    Error <|-- EquipamentoInvalidoError
 ```
 
-As regras de negócio ficam em `src/modelo/`; a interface fica só em `src/ui/app.ts`.
+<img src="docs/divisor.svg" width="100%" alt="">
 
-## Contribuições
+## 🤝 Contribuições
 
 Trabalho feito individualmente por Sávyo Gabriel ([savyogabriel](https://github.com/savyogabriel)).
 
@@ -126,14 +245,26 @@ Trabalho feito individualmente por Sávyo Gabriel ([savyogabriel](https://github
 | Interface | Cadastro, lista de personagens e arena de batalha | `index.html`, `style.css`, `src/ui/app.ts` |
 | Qualidade | Exceções personalizadas, testes e publicação | `src/modelo/Erros.ts`, `testes/testes.ts` |
 
-## Utilização de IA
+<img src="docs/divisor.svg" width="100%" alt="">
 
-| Prompt utilizado | Resultado e validação |
-|---|---|
-| Implemente o modo Sobrevivência considerando nossa classe `Batalha`. | Ao rodar a batalha, a rodada terminava com "Fim!" logo após o primeiro inimigo cair. A regra de fim foi sobrescrita (`terminou` e `vencedores`) para considerar todos os inimigos. |
-| Identifique possíveis erros nesta regra de escolha de inimigos. | Foi identificado que `lados()` cria listas novas na Sobrevivência, então o herói era contado como inimigo de si mesmo. A lista de lados passou a ser recebida como parâmetro e o teste de Sobrevivência confirmou a correção. |
+## 🤖 Utilização de IA
 
-## Execução
+A IA (Claude, via Claude Code) foi usada como assistente para **escrever partes do código**. Cada pedido
+foi revisado, executado no navegador e conferido com os testes antes do commit. A tabela abaixo resume
+os pedidos e o que foi corrigido depois da validação.
+
+| Pedido feito à IA | Código gerado | Validação e ajustes |
+|---|---|---|
+| Criar as classes Arqueiro, Vampiro, Ninja e Curandeiro herdando de `Personagem`. | `src/modelo/Arqueiro.ts`, `Vampiro.ts`, `Ninja.ts`, `Curandeiro.ts` | Testes de crítico, roubo de vida, esquiva e cura. A cura do Vampiro foi conferida para nunca passar da vida máxima. |
+| Implementar o modo Sobrevivência considerando a classe `Batalha`. | `src/modelo/batalhas/Sobrevivencia.ts` | A batalha terminava após o primeiro inimigo; `terminou` e `vencedores` foram sobrescritos. |
+| Identificar erros na regra de escolha de inimigos. | `Batalha.ts` | `lados()` criava listas novas e o herói contava como inimigo de si mesmo. Corrigido e coberto por teste. |
+| Adicionar sprites em pixel art, palco e animações de combate. | `src/ui/cena.ts`, `src/ui/eventos.ts`, `style.css` | A cena mostrava o dano duas vezes (`receberDano` + `perderVida`); o evento interno deixou de ser anotado. |
+| Criar Paladino, Necromante, efeitos de status, equipamentos e IAs com o padrão Strategy. | `Efeitos.ts`, `Equipamento.ts`, `Estrategias.ts`, `Paladino.ts`, `Necromante.ts` | O crítico do Arqueiro virou um golpe único de 2x; batalhas longas passaram a empatar em 100 rodadas. |
+| Gerar os testes das exceções e dos modos de batalha. | `testes/testes.ts` | Rodados com `npm test`; os cenários aleatórios usam chance fixa (100%) para dar resultado previsível. |
+
+<img src="docs/divisor.svg" width="100%" alt="">
+
+## 🚀 Execução
 
 Pré-requisito: Node.js 18 ou superior.
 
@@ -161,10 +292,3 @@ Resultado esperado: todas as linhas com ✅ e a mensagem `Todos os testes passar
 | Curandeiro cura aliado | aliado volta a 100 de vida |
 | Duelo até o fim | termina com um vencedor |
 | Sobrevivência: Vampiro x 2 Magos | o herói vence os dois |
-
-## Publicação
-
-https://savyogabriel.github.io/arena-batalha/
-
-O JavaScript compilado (`dist/`) fica no repositório para o GitHub Pages servir a página.
-Depois de alterar o código, rode `npm run build` antes do commit.
