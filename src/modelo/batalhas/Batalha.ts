@@ -33,7 +33,7 @@ export abstract class Batalha {
     for (const aliados of lados) {
       for (const personagem of aliados) {
         if (!personagem.estaVivo() || this.terminou()) continue;
-        const inimigos = this.inimigosDe(aliados);
+        const inimigos = this.inimigosDe(lados, aliados);
         if (this.vivos(inimigos).length === 0) continue;
         mensagens.push(this.agir(personagem, aliados, inimigos));
       }
@@ -73,9 +73,9 @@ export abstract class Batalha {
   }
 
   // Junta os personagens de todos os outros lados
-  private inimigosDe(aliados: Personagem[]): Personagem[] {
+  private inimigosDe(lados: Personagem[][], aliados: Personagem[]): Personagem[] {
     const inimigos: Personagem[] = [];
-    for (const lado of this.lados()) {
+    for (const lado of lados) {
       if (lado !== aliados) {
         inimigos.push(...lado);
       }
