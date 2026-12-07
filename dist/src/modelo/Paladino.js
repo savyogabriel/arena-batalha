@@ -4,8 +4,9 @@ import { Escudo } from "./Efeitos.js";
 export class Paladino extends Personagem {
     constructor(id, nome) {
         super(id, nome, 130, 11);
+        this._defesaBase = 2;
     }
-    get defesa() { return 2 + super.defesa; }
+    get defesa() { return this._defesaBase + super.defesa; }
     get classe() { return "Paladino"; }
     get descricaoHabilidade() { return "Escudo divino: um aliado (ou ele mesmo) absorve até 30 de dano por 3 turnos. Tem 2 de defesa."; }
     get custoHabilidade() { return 20; }

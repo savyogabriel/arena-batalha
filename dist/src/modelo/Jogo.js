@@ -1,5 +1,5 @@
 import { TIPOS, criarPersonagem } from "./Fabrica.js";
-import { JogadorDuplicadoError, JogadorNaoEncontradoError } from "./Erros.js";
+import { JogadorDuplicadoError, JogadorNaoEncontradoError, CadastroInvalidoError } from "./Erros.js";
 export class Jogo {
     constructor() {
         this._personagens = [];
@@ -14,7 +14,7 @@ export class Jogo {
     // Cria o personagem pelo nome do tipo e já cadastra
     criar(tipo, id, nome) {
         if (nome.trim() === "" || !Number.isInteger(id) || id < 1) {
-            throw new Error("Informe um ID inteiro maior que zero e um nome.");
+            throw new CadastroInvalidoError("Informe um ID inteiro maior que zero e um nome.");
         }
         const personagem = criarPersonagem(tipo, id, nome);
         this.cadastrar(personagem);

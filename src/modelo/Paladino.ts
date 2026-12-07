@@ -3,11 +3,13 @@ import { Escudo } from "./Efeitos.js";
 
 // Tanque que protege aliados com um escudo que absorve dano
 export class Paladino extends Personagem {
+  private _defesaBase = 2;
+
   constructor(id: number, nome: string) {
     super(id, nome, 130, 11);
   }
 
-  get defesa(): number { return 2 + super.defesa; }
+  get defesa(): number { return this._defesaBase + super.defesa; }
   get classe(): string { return "Paladino"; }
   get descricaoHabilidade(): string { return "Escudo divino: um aliado (ou ele mesmo) absorve até 30 de dano por 3 turnos. Tem 2 de defesa."; }
   get custoHabilidade(): number { return 20; }

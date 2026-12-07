@@ -14,14 +14,12 @@ export class Arqueiro extends Personagem {
   get descricaoHabilidade(): string { return "Chuva de flechas: 2x o ataque. Ataques normais têm 30% de chance de crítico (dano dobrado)."; }
   get custoHabilidade(): number { return 15; }
 
-  atacar(alvo: Personagem): string {
+  protected golpear(alvo: Personagem): string {
     if (Math.random() < this._chanceCritico) {
-      this.verificarSeVivo();
-      this.recarregarEnergia(10);
       const dano = alvo.receberDano(this.ataque * 2);
       return `${this.nome} acertou um CRÍTICO em ${alvo.nome} e causou ${dano} de dano!`;
     }
-    return super.atacar(alvo);
+    return super.golpear(alvo);
   }
 
   protected efeitoHabilidade(alvo: Personagem): string {

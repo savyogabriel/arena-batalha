@@ -140,6 +140,11 @@ export class Personagem {
   atacar(alvo: Personagem): string {
     this.verificarSeVivo();
     this.recarregarEnergia(10);
+    return this.golpear(alvo);
+  }
+
+  // O golpe do ataque normal: classes filhas podem mudar o dano (ex.: crítico do Arqueiro)
+  protected golpear(alvo: Personagem): string {
     const dano = alvo.receberDano(this.ataque);
     return `${this.nome} atacou ${alvo.nome} e causou ${dano} de dano.`;
   }

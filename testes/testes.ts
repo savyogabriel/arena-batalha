@@ -11,7 +11,7 @@ import { Sobrevivencia } from "../src/modelo/batalhas/Sobrevivencia.js";
 import {
   JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError,
   EnergiaInsuficienteError, BatalhaInvalidaError,
-  EquipamentoInvalidoError,
+  EquipamentoInvalidoError, CadastroInvalidoError,
 } from "../src/modelo/Erros.js";
 import { Paladino } from "../src/modelo/Paladino.js";
 import { Necromante } from "../src/modelo/Necromante.js";
@@ -260,11 +260,11 @@ teste("Batalha sem dano termina empatada no limite de rodadas", () => {
   esperar(msgs.some(m => m.includes("Empate")), "deveria avisar o empate");
 });
 
-teste("ID precisa ser inteiro maior que zero", () => {
+teste("ID inválido lança CadastroInvalidoError", () => {
   const jogo = new Jogo();
   for (const id of [0, -1, 1.5, NaN]) {
     let falhou = false;
-    try { jogo.criar("Mago", id, "X"); } catch { falhou = true; }
+    try { jogo.criar("Mago", id, "X"); } catch (e) { falhou = e instanceof CadastroInvalidoError; }
     esperar(falhou, `aceitou o ID ${id}`);
   }
 });

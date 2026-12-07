@@ -1,3 +1,4 @@
+import { CadastroInvalidoError } from "./Erros.js";
 import { Guerreiro } from "./Guerreiro.js";
 import { Mago } from "./Mago.js";
 import { Arqueiro } from "./Arqueiro.js";
@@ -18,6 +19,6 @@ export function criarPersonagem(tipo, id, nome) {
         case "Curandeiro": return new Curandeiro(id, nome);
         case "Paladino": return new Paladino(id, nome);
         case "Necromante": return new Necromante(id, nome);
-        default: throw new Error(`Tipo desconhecido: ${tipo}`);
+        default: throw new CadastroInvalidoError(`Tipo desconhecido: ${tipo}`);
     }
 }

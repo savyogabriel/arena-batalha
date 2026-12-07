@@ -65,7 +65,7 @@ Todo personagem começa com 30 de energia.
 ### Exceções personalizadas (`src/modelo/Erros.ts`)
 
 `JogadorDuplicadoError`, `JogadorNaoEncontradoError`, `JogadorDerrotadoError`,
-`EnergiaInsuficienteError` e `BatalhaInvalidaError`. Todas são capturadas com `try/catch` na interface
+`EnergiaInsuficienteError`, `BatalhaInvalidaError`, `EquipamentoInvalidoError` e `CadastroInvalidoError`. Todas são capturadas com `try/catch` na interface
 e mostradas em uma faixa vermelha no topo da página.
 
 <img src="docs/divisor.svg" width="100%" alt="">
@@ -109,6 +109,7 @@ classDiagram
         -_efeitos: Efeito[]
         -_equipamentos: Equipavel[]
         +atacar(alvo) string
+        #golpear(alvo) string
         +usarHabilidade(alvo) string
         #efeitoHabilidade(alvo) string
         +defender() string
@@ -122,7 +123,7 @@ classDiagram
     }
     class Guerreiro { +defesa = 5 }
     class Mago
-    class Arqueiro { +atacar(alvo) crítico 30% }
+    class Arqueiro { #golpear(alvo) crítico 30% }
     class Vampiro { -sugar(dano) }
     class Ninja { +receberDano(dano) esquiva 25% }
     class Curandeiro { +alvoDeApoio(aliados) }
@@ -230,6 +231,7 @@ classDiagram
     Error <|-- EnergiaInsuficienteError
     Error <|-- BatalhaInvalidaError
     Error <|-- EquipamentoInvalidoError
+    Error <|-- CadastroInvalidoError
 ```
 
 <img src="docs/divisor.svg" width="100%" alt="">

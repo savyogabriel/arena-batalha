@@ -4,7 +4,7 @@ import { BatalhaEquipes } from "../modelo/batalhas/BatalhaEquipes.js";
 import { Sobrevivencia } from "../modelo/batalhas/Sobrevivencia.js";
 import { ESTRATEGIAS } from "../modelo/Estrategias.js";
 import { EQUIPAMENTOS, MAX_EQUIPAMENTOS, equipamentoPorNome } from "../modelo/Equipamento.js";
-import { JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError, BatalhaInvalidaError, EquipamentoInvalidoError, } from "../modelo/Erros.js";
+import { JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError, BatalhaInvalidaError, EquipamentoInvalidoError, CadastroInvalidoError, } from "../modelo/Erros.js";
 import { OPCOES, CAMPOS, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
 import { observar, gravar } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena } from "./cena.js";
@@ -80,6 +80,9 @@ function traduzirErro(e) {
     }
     if (e instanceof EquipamentoInvalidoError) {
         return { titulo: "Não dá para equipar", detalhe: e.message };
+    }
+    if (e instanceof CadastroInvalidoError) {
+        return { titulo: "Cadastro inválido", detalhe: e.message };
     }
     console.error(e);
     return { titulo: "Algo deu errado", detalhe: "Tente novamente. Se persistir, recarregue a página." };

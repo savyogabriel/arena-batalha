@@ -8,7 +8,7 @@ import { Ninja } from "../src/modelo/Ninja.js";
 import { Curandeiro } from "../src/modelo/Curandeiro.js";
 import { Duelo } from "../src/modelo/batalhas/Duelo.js";
 import { Sobrevivencia } from "../src/modelo/batalhas/Sobrevivencia.js";
-import { JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError, BatalhaInvalidaError, EquipamentoInvalidoError, } from "../src/modelo/Erros.js";
+import { JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError, BatalhaInvalidaError, EquipamentoInvalidoError, CadastroInvalidoError, } from "../src/modelo/Erros.js";
 import { Paladino } from "../src/modelo/Paladino.js";
 import { Necromante } from "../src/modelo/Necromante.js";
 import { Veneno, Atordoado, Escudo } from "../src/modelo/Efeitos.js";
@@ -232,15 +232,15 @@ teste("Batalha sem dano termina empatada no limite de rodadas", () => {
     esperar(duelo.vencedores().length === 0, "empate não tem vencedor");
     esperar(msgs.some(m => m.includes("Empate")), "deveria avisar o empate");
 });
-teste("ID precisa ser inteiro maior que zero", () => {
+teste("ID inválido lança CadastroInvalidoError", () => {
     const jogo = new Jogo();
     for (const id of [0, -1, 1.5, NaN]) {
         let falhou = false;
         try {
             jogo.criar("Mago", id, "X");
         }
-        catch {
-            falhou = true;
+        catch (e) {
+            falhou = e instanceof CadastroInvalidoError;
         }
         esperar(falhou, `aceitou o ID ${id}`);
     }

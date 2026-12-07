@@ -8,7 +8,7 @@ import { ESTRATEGIAS } from "../modelo/Estrategias.js";
 import { EQUIPAMENTOS, MAX_EQUIPAMENTOS, equipamentoPorNome } from "../modelo/Equipamento.js";
 import {
   JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError,
-  BatalhaInvalidaError, EquipamentoInvalidoError,
+  BatalhaInvalidaError, EquipamentoInvalidoError, CadastroInvalidoError,
 } from "../modelo/Erros.js";
 import { OPCOES, CAMPOS, Aparencia, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
 import { observar, gravar } from "./eventos.js";
@@ -96,6 +96,9 @@ function traduzirErro(e: unknown): { titulo: string; detalhe: string } {
   }
   if (e instanceof EquipamentoInvalidoError) {
     return { titulo: "Não dá para equipar", detalhe: e.message };
+  }
+  if (e instanceof CadastroInvalidoError) {
+    return { titulo: "Cadastro inválido", detalhe: e.message };
   }
   console.error(e);
   return { titulo: "Algo deu errado", detalhe: "Tente novamente. Se persistir, recarregue a página." };
