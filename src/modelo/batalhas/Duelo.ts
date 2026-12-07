@@ -7,6 +7,9 @@ export class Duelo extends Batalha {
   private _b: Personagem;
 
   constructor(a: Personagem, b: Personagem) {
+    if (!a || !b) {
+      throw new BatalhaInvalidaError("o duelo precisa de um lutador em cada lado.");
+    }
     if (a === b) {
       throw new BatalhaInvalidaError("um personagem não pode duelar consigo mesmo.");
     }

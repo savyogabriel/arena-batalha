@@ -15,6 +15,8 @@ export const aparencias = new Map([
     [4, { pele: "palida", cabelo: "curto", corCabelo: "preto", roupa: "manto", corRoupa: "vermelho" }],
     [5, { pele: "media", cabelo: "careca", corCabelo: "preto", roupa: "capuz", corRoupa: "preto" }],
     [6, { pele: "escura", cabelo: "coque", corCabelo: "ruivo", roupa: "tunica", corRoupa: "branco" }],
+    [7, { pele: "clara", cabelo: "curto", corCabelo: "loiro", roupa: "armadura", corRoupa: "dourado" }],
+    [8, { pele: "palida", cabelo: "longo", corCabelo: "preto", roupa: "capuz", corRoupa: "roxo" }],
 ]);
 export const APARENCIA_PADRAO = { pele: "clara", cabelo: "curto", corCabelo: "castanho", roupa: "tunica", corRoupa: "vermelho" };
 const LARGURA = 16;
@@ -104,6 +106,15 @@ function arma(g, classe) {
         ret(g, 14, 4, 14, 13, madeira);
         ret(g, 13, 14, 13, 14, madeira);
         ret(g, 13, 4, 13, 13, "#eeeeee");
+    }
+    else if (classe === "Paladino") {
+        ret(g, 13, 6, 13, 11, madeira);
+        ret(g, 12, 3, 14, 5, "#e8c547");
+    }
+    else if (classe === "Necromante") {
+        ret(g, 13, 3, 13, 15, "#3a2a44");
+        ret(g, 12, 1, 14, 2, "#e8e8e8");
+        ret(g, 13, 2, 13, 2, "#a05ae0");
     }
     else if (classe === "Ninja") {
         ret(g, 13, 7, 13, 10, "#d8dde6");

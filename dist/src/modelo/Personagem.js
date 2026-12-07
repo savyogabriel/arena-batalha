@@ -1,6 +1,10 @@
-import { EnergiaInsuficienteError, JogadorDerrotadoError } from "./Erros.js";
+import { EnergiaInsuficienteError, JogadorDerrotadoError, EquipamentoInvalidoError } from "./Erros.js";
+import { MAX_EQUIPAMENTOS } from "./Equipamento.js";
 export class Personagem {
     constructor(id, nome, vida, ataque) {
+        this._defendendo = false;
+        this._efeitos = [];
+        this._equipamentos = [];
         this._id = id;
         this._nome = nome;
         this._vida = vida;
@@ -11,37 +15,120 @@ export class Personagem {
     get id() { return this._id; }
     get nome() { return this._nome; }
     get vida() { return this._vida; }
-    get vidaMaxima() { return this._vidaMaxima; }
-    get ataque() { return this._ataque; }
     get energia() { return this._energia; }
+    get defendendo() { return this._defendendo; }
+    get efeitos() { return this._efeitos; }
+    get equipamentos() { return this._equipamentos; }
+    // Os atributos somam os bônus dos equipamentos
+    get vidaMaxima() {
+        let total = this._vidaMaxima;
+        for (const item of this._equipamentos)
+            total += item.bonusVida;
+        return total;
+    }
+    get ataque() {
+        let total = this._ataque;
+        for (const item of this._equipamentos)
+            total += item.bonusAtaque;
+        return total;
+    }
+    get defesa() {
+        let total = 0;
+        for (const item of this._equipamentos)
+            total += item.bonusDefesa;
+        return total;
+    }
     get classe() { return "Personagem"; }
     get descricaoHabilidade() { return "Sem habilidade especial."; }
     get custoHabilidade() { return 10; }
     get habilidadeEmAliado() { return false; }
     // Cópia independente, para lutar sem alterar o personagem cadastrado
     clonar() {
-        return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+        const copia = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+        copia._efeitos = [];
+        copia._equipamentos = [...this._equipamentos];
+        return copia;
     }
+    // Deixa pronto para uma nova batalha
     restaurar() {
-        this._vida = this._vidaMaxima;
+        this._vida = this.vidaMaxima;
         this._energia = 30;
+        this._defendendo = false;
+        this._efeitos = [];
     }
     estaVivo() {
         return this._vida > 0;
     }
+    // Dano de golpe: desconta a defesa, a postura de defesa e o escudo
     receberDano(dano) {
-        this._vida = Math.max(0, this._vida - dano);
-        return dano;
+        let valor = dano - this.defesa;
+        if (valor < 0)
+            valor = 0;
+        if (this._defendendo)
+            valor = Math.floor(valor / 2); // metade, arredondada para baixo
+        for (const efeito of this._efeitos) {
+            valor = efeito.absorver(valor);
+        }
+        this.removerEfeitosAcabados();
+        return this.perderVida(valor);
+    }
+    // Dano direto (veneno, queimadura): ignora defesa e escudo
+    perderVida(valor) {
+        if (valor > this._vida)
+            valor = this._vida;
+        this._vida -= valor;
+        return valor;
     }
     curar(valor) {
-        const antes = this._vida;
-        this._vida = Math.min(this._vidaMaxima, this._vida + valor);
-        return this._vida - antes;
+        if (!this.estaVivo())
+            return 0;
+        const falta = this.vidaMaxima - this._vida;
+        if (valor > falta)
+            valor = falta;
+        this._vida += valor;
+        return valor;
+    }
+    recarregarEnergia(valor) {
+        this._energia += valor;
+        if (this._energia > 100)
+            this._energia = 100;
+        if (this._energia < 0)
+            this._energia = 0;
+    }
+    adicionarEfeito(efeito) {
+        // o mesmo efeito não acumula: o novo substitui o antigo
+        this._efeitos = this._efeitos.filter(e => e.nome !== efeito.nome);
+        this._efeitos.push(efeito);
+    }
+    temEfeito(nome) {
+        return this._efeitos.some(e => e.nome === nome);
+    }
+    // Início do turno: sai da defesa e aplica os efeitos
+    iniciarTurno() {
+        this._defendendo = false;
+        const mensagens = [];
+        let podeAgir = true;
+        for (const efeito of this._efeitos) {
+            if (!this.estaVivo())
+                break;
+            const mensagem = efeito.aplicarNoTurno(this);
+            if (mensagem)
+                mensagens.push(mensagem);
+            if (efeito.impedeAcao)
+                podeAgir = false;
+            efeito.passarTurno();
+        }
+        this.removerEfeitosAcabados();
+        if (!this.estaVivo()) {
+            mensagens.push(`${this.nome} caiu!`);
+            podeAgir = false;
+        }
+        return { mensagens, podeAgir };
     }
     atacar(alvo) {
         this.verificarSeVivo();
-        this._energia = Math.min(100, this._energia + 10);
-        const dano = alvo.receberDano(this._ataque);
+        this.recarregarEnergia(10);
+        const dano = alvo.receberDano(this.ataque);
         return `${this.nome} atacou ${alvo.nome} e causou ${dano} de dano.`;
     }
     // Gasta energia e chama o efeito, que cada classe filha sobrescreve
@@ -55,6 +142,35 @@ export class Personagem {
     }
     efeitoHabilidade(alvo) {
         return this.atacar(alvo);
+    }
+    // Recebe metade do dano até o próximo turno e recupera energia
+    defender() {
+        this.verificarSeVivo();
+        this._defendendo = true;
+        this.recarregarEnergia(15);
+        return `${this.nome} se defende e recupera energia.`;
+    }
+    // Aliado que esta classe quer ajudar com a habilidade (só para quem age em aliado)
+    alvoDeApoio(_aliados) {
+        return null;
+    }
+    equipar(item) {
+        if (this._equipamentos.some(e => e.nome === item.nome)) {
+            throw new EquipamentoInvalidoError(`${this.nome} já usa ${item.nome}.`);
+        }
+        if (this._equipamentos.length >= MAX_EQUIPAMENTOS) {
+            throw new EquipamentoInvalidoError(`${this.nome} já usa ${MAX_EQUIPAMENTOS} equipamentos. Remova um antes.`);
+        }
+        this._equipamentos.push(item);
+        this._vida = this.vidaMaxima;
+    }
+    desequipar(nome) {
+        this._equipamentos = this._equipamentos.filter(e => e.nome !== nome);
+        if (this._vida > this.vidaMaxima)
+            this._vida = this.vidaMaxima;
+    }
+    removerEfeitosAcabados() {
+        this._efeitos = this._efeitos.filter(e => !e.acabou());
     }
     verificarSeVivo() {
         if (!this.estaVivo()) {

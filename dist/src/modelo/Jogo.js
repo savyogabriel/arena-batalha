@@ -1,9 +1,4 @@
-import { Guerreiro } from "./Guerreiro.js";
-import { Mago } from "./Mago.js";
-import { Arqueiro } from "./Arqueiro.js";
-import { Vampiro } from "./Vampiro.js";
-import { Ninja } from "./Ninja.js";
-import { Curandeiro } from "./Curandeiro.js";
+import { TIPOS, criarPersonagem } from "./Fabrica.js";
 import { JogadorDuplicadoError, JogadorNaoEncontradoError } from "./Erros.js";
 export class Jogo {
     constructor() {
@@ -21,30 +16,13 @@ export class Jogo {
         if (nome.trim() === "" || isNaN(id)) {
             throw new Error("Informe um ID numérico e um nome.");
         }
-        let personagem;
-        switch (tipo) {
-            case "Guerreiro":
-                personagem = new Guerreiro(id, nome);
-                break;
-            case "Mago":
-                personagem = new Mago(id, nome);
-                break;
-            case "Arqueiro":
-                personagem = new Arqueiro(id, nome);
-                break;
-            case "Vampiro":
-                personagem = new Vampiro(id, nome);
-                break;
-            case "Ninja":
-                personagem = new Ninja(id, nome);
-                break;
-            case "Curandeiro":
-                personagem = new Curandeiro(id, nome);
-                break;
-            default: throw new Error(`Tipo desconhecido: ${tipo}`);
-        }
+        const personagem = criarPersonagem(tipo, id, nome);
         this.cadastrar(personagem);
         return personagem;
+    }
+    remover(id) {
+        this.buscar(id);
+        this._personagens = this._personagens.filter(p => p.id !== id);
     }
     // Converte "1, 2, 3" na lista de personagens
     buscarVarios(ids) {
@@ -58,4 +36,4 @@ export class Jogo {
         return personagem;
     }
 }
-Jogo.TIPOS = ["Guerreiro", "Mago", "Arqueiro", "Vampiro", "Ninja", "Curandeiro"];
+Jogo.TIPOS = TIPOS;

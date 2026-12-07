@@ -250,17 +250,31 @@ async function avancar(el, alvo, ms, sinal, atras = false, pulo = 8) {
     };
 }
 function aplicar(e) {
-    if (e.tipo === "acao")
+    if (e.tipo === "acao" || e.tipo === "defesa")
         return;
     const el = lutadorDe(e.alvo);
     if (!el)
         return;
+    if (e.tipo === "efeito") {
+        numero(el, `${e.icone} ${e.nome}`, "efeito");
+        return;
+    }
     const atual = vidaExibida.get(e.alvo.id) ?? e.alvo.vida;
     if (e.tipo === "cura") {
         if (e.valor === 0)
             return;
         mostrarVida(e.alvo, Math.min(e.alvo.vidaMaxima, atual + e.valor));
         numero(el, `+${e.valor}`, "cura");
+        return;
+    }
+    if (e.direto) {
+        // veneno ou queimadura: tira vida sem golpe
+        if (e.valor === 0)
+            return;
+        mostrarVida(e.alvo, Math.max(0, atual - e.valor));
+        numero(el, `-${e.valor}`, "veneno");
+        if (!e.vivo)
+            el.classList.add("caido");
         return;
     }
     if (e.valor === 0) {
@@ -284,6 +298,8 @@ function agrupar(eventos) {
     for (const e of eventos) {
         if (e.tipo === "acao")
             grupos.push({ acao: e, efeitos: [] });
+        else if (e.tipo === "defesa")
+            grupos.push({ acao: null, efeitos: [e] });
         else if (grupos.length && grupos[grupos.length - 1].acao)
             grupos[grupos.length - 1].efeitos.push(e);
         else
@@ -451,6 +467,21 @@ const cura = async (a, b, efeitos, s) => {
     efeitos.forEach(aplicar);
     await espera(200, s);
 };
+const escudoDivino = async (a, b, efeitos, s) => {
+    faixa("Escudo divino!");
+    faiscas(centro(a), "#ffe08a", 8, 20);
+    await espera(220, s);
+    faiscas(centro(b), "#ffe08a", 10, 30, 5);
+    efeitos.forEach(aplicar);
+    await espera(300, s);
+};
+const maldicao = async (a, b, efeitos, s) => {
+    faixa("Maldição!");
+    await viajar("orbe", centro(a), centro(b), 380, s, "#a05ae0");
+    faiscas(centro(b), "#a05ae0", 10, 30, 5);
+    efeitos.forEach(aplicar);
+    await espera(200, s);
+};
 function golpeDe(classe, especial) {
     switch (classe) {
         case "Guerreiro": return especial ? golpePesado : corpoACorpo;
@@ -459,6 +490,8 @@ function golpeDe(classe, especial) {
         case "Arqueiro": return especial ? chuvaDeFlechas : flecha;
         case "Mago": return especial ? bolaDeFogo : ataqueMagico;
         case "Curandeiro": return especial ? cura : ataqueMagico;
+        case "Paladino": return especial ? escudoDivino : corpoACorpo;
+        case "Necromante": return especial ? maldicao : ataqueMagico;
         default: return corpoACorpo;
     }
 }
@@ -466,6 +499,12 @@ async function tocarGrupo(g, sinal) {
     if (!g.acao) {
         // efeitos fora de uma ação (ex.: cura da sobrevivência entre inimigos)
         for (const e of g.efeitos) {
+            if (e.tipo === "defesa") {
+                const quem = lutadorDe(e.autor);
+                if (quem)
+                    numero(quem, "DEFESA", "esquiva");
+                continue;
+            }
             const el = e.tipo !== "acao" ? lutadorDe(e.alvo) : null;
             if (el && e.tipo === "cura")
                 faiscas(centro(el), "#5dff7a", 8, 24);

@@ -9,6 +9,9 @@ export class Sobrevivencia extends Batalha {
   private _atual: number = 0;
 
   constructor(heroi: Personagem, inimigos: Personagem[]) {
+    if (!heroi) {
+      throw new BatalhaInvalidaError("escolha um herói.");
+    }
     if (inimigos.length < 2) {
       throw new BatalhaInvalidaError("a sobrevivência precisa de pelo menos dois inimigos.");
     }
@@ -37,19 +40,15 @@ export class Sobrevivencia extends Batalha {
     return this._heroi.estaVivo() ? [this._heroi] : [this._inimigos[this._atual]];
   }
 
-  proximaRodada(): string[] {
-    const mensagens = super.proximaRodada();
+  // Quando o inimigo atual cai, chama o próximo
+  protected depoisDaAcao(mensagens: string[]): void {
     const inimigo = this._inimigos[this._atual];
-    if (inimigo && !inimigo.estaVivo() && this._heroi.estaVivo()) {
-      this._atual++;
-      const curado = this._heroi.curar(20);
-      const proximo = this._inimigos[this._atual];
-      const aviso = proximo
-        ? `${inimigo.nome} caiu! ${this._heroi.nome} recupera ${curado} de vida. Próximo: ${proximo.nome}.`
-        : `${this._heroi.nome} derrotou todos os inimigos!`;
-      mensagens.push(aviso);
-      this.log.push(aviso);
-    }
-    return mensagens;
+    if (!inimigo || inimigo.estaVivo() || !this._heroi.estaVivo()) return;
+    this._atual++;
+    const curado = this._heroi.curar(20);
+    const proximo = this._inimigos[this._atual];
+    mensagens.push(proximo
+      ? `${inimigo.nome} caiu! ${this._heroi.nome} recupera ${curado} de vida. Próximo: ${proximo.nome}.`
+      : `${this._heroi.nome} derrotou todos os inimigos!`);
   }
 }

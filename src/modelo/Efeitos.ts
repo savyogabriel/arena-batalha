@@ -1,0 +1,77 @@
+import type { Personagem } from "./Personagem.js";
+
+// Efeito de status que dura alguns turnos de quem o carrega
+export abstract class Efeito {
+  protected _turnos: number;
+
+  constructor(turnos: number) {
+    this._turnos = turnos;
+  }
+
+  get turnos(): number { return this._turnos; }
+  abstract get nome(): string;
+  abstract get icone(): string;
+  abstract get descricao(): string;
+  get impedeAcao(): boolean { return false; }
+
+  // Chamado no início do turno de quem carrega o efeito
+  aplicarNoTurno(_portador: Personagem): string | null { return null; }
+
+  // Pode reduzir o dano recebido; devolve o dano que sobra
+  absorver(dano: number): number { return dano; }
+
+  passarTurno(): void { this._turnos--; }
+  acabou(): boolean { return this._turnos <= 0; }
+}
+
+export class Veneno extends Efeito {
+  private _dano: number;
+  constructor(turnos = 3, dano = 5) { super(turnos); this._dano = dano; }
+  get nome(): string { return "Veneno"; }
+  get icone(): string { return "☠"; }
+  get descricao(): string { return `Perde ${this._dano} de vida por turno.`; }
+  aplicarNoTurno(p: Personagem): string {
+    const perdido = p.perderVida(this._dano);
+    return `${p.nome} sofre ${perdido} de dano do veneno.`;
+  }
+}
+
+export class Queimadura extends Efeito {
+  private _dano: number;
+  constructor(turnos = 2, dano = 6) { super(turnos); this._dano = dano; }
+  get nome(): string { return "Queimadura"; }
+  get icone(): string { return "🔥"; }
+  get descricao(): string { return `Perde ${this._dano} de vida por turno.`; }
+  aplicarNoTurno(p: Personagem): string {
+    const perdido = p.perderVida(this._dano);
+    return `${p.nome} queima e perde ${perdido} de vida.`;
+  }
+}
+
+export class Atordoado extends Efeito {
+  constructor(turnos = 1) { super(turnos); }
+  get nome(): string { return "Atordoado"; }
+  get icone(): string { return "💫"; }
+  get descricao(): string { return "Perde o próximo turno."; }
+  get impedeAcao(): boolean { return true; }
+  aplicarNoTurno(p: Personagem): string { return `${p.nome} está atordoado e perde a vez.`; }
+}
+
+export class Escudo extends Efeito {
+  private _resto: number;
+  constructor(resto = 25, turnos = 3) { super(turnos); this._resto = resto; }
+  get nome(): string { return "Escudo"; }
+  get icone(): string { return "🛡"; }
+  get descricao(): string { return `Absorve até ${this._resto} de dano.`; }
+  absorver(dano: number): number {
+    if (dano >= this._resto) {
+      // o escudo se quebra e deixa passar o que sobrou
+      const sobra = dano - this._resto;
+      this._resto = 0;
+      this._turnos = 0;
+      return sobra;
+    }
+    this._resto -= dano;
+    return 0;
+  }
+}

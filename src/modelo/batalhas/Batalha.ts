@@ -1,8 +1,11 @@
 import { Personagem } from "../Personagem.js";
+import { EnergiaInsuficienteError } from "../Erros.js";
+import { Estrategia, Decisao, IAAgressiva } from "../Estrategias.js";
 
 export abstract class Batalha {
   private _log: string[] = [];
   private _rodada: number = 0;
+  private _estrategia: Estrategia = new IAAgressiva();
 
   constructor(participantes: Personagem[]) {
     participantes.forEach(p => p.restaurar());
@@ -10,6 +13,8 @@ export abstract class Batalha {
 
   get log(): string[] { return this._log; }
   get rodada(): number { return this._rodada; }
+  get estrategia(): Estrategia { return this._estrategia; }
+  set estrategia(e: Estrategia) { this._estrategia = e; }
 
   abstract get nome(): string;
   // Os lados que estão lutando agora
@@ -29,13 +34,26 @@ export abstract class Batalha {
     if (this.terminou()) return [];
     this._rodada++;
     const mensagens = [`--- Rodada ${this._rodada} ---`];
-    const lados = this.lados();
-    for (const aliados of lados) {
+    for (const aliados of this.lados()) {
       for (const personagem of aliados) {
         if (!personagem.estaVivo() || this.terminou()) continue;
-        const inimigos = this.inimigosDe(lados, aliados);
-        if (this.vivos(inimigos).length === 0) continue;
-        mensagens.push(this.agir(personagem, aliados, inimigos));
+        const inimigos = this.vivos(this.inimigosDe(personagem));
+        if (inimigos.length === 0) continue;
+
+        // Início do turno: efeitos como veneno e atordoamento
+        const inicio = personagem.iniciarTurno();
+        mensagens.push(...inicio.mensagens);
+        if (inicio.podeAgir) {
+          const decisao = this._estrategia.decidir(personagem, this.vivos(aliados), inimigos);
+          try {
+            mensagens.push(this.executar(personagem, decisao));
+          } catch (erro) {
+            // A IA errou: tentou a habilidade sem energia e perde a vez
+            if (!(erro instanceof EnergiaInsuficienteError)) throw erro;
+            mensagens.push(`${personagem.nome} tentou usar a habilidade sem energia e perdeu a vez! (${erro.message})`);
+          }
+        }
+        this.depoisDaAcao(mensagens);
       }
     }
     if (this.terminou()) {
@@ -53,44 +71,21 @@ export abstract class Batalha {
     return mensagens;
   }
 
-  // O sistema decide a ação: usa a habilidade quando tem energia, senão ataca
-  protected agir(p: Personagem, aliados: Personagem[], inimigos: Personagem[]): string {
-    const alvo = this.maisFraco(this.vivos(inimigos));
-    const temEnergia = p.energia >= p.custoHabilidade;
-
-    if (p.habilidadeEmAliado) {
-      const ferido = this.maisFraco(this.vivos(aliados));
-      if (temEnergia && ferido.vida < ferido.vidaMaxima * 0.7) {
-        return p.usarHabilidade(ferido);
-      }
-      return p.atacar(alvo);
-    }
-    return temEnergia ? p.usarHabilidade(alvo) : p.atacar(alvo);
-  }
+  // Ponto de extensão: a Sobrevivência troca de inimigo aqui
+  protected depoisDaAcao(_mensagens: string[]): void {}
 
   protected vivos(lista: Personagem[]): Personagem[] {
     return lista.filter(p => p.estaVivo());
   }
 
   // Junta os personagens de todos os outros lados
-  private inimigosDe(lados: Personagem[][], aliados: Personagem[]): Personagem[] {
-    const inimigos: Personagem[] = [];
-    for (const lado of lados) {
-      if (lado !== aliados) {
-        inimigos.push(...lado);
-      }
-    }
-    return inimigos;
+  private inimigosDe(p: Personagem): Personagem[] {
+    return this.lados().filter(lado => !lado.includes(p)).flat();
   }
 
-  // Escolhe o personagem com menos vida
-  private maisFraco(lista: Personagem[]): Personagem {
-    let escolhido = lista[0];
-    for (const p of lista) {
-      if (p.vida < escolhido.vida) {
-        escolhido = p;
-      }
-    }
-    return escolhido;
+  private executar(p: Personagem, d: Decisao): string {
+    if (d.tipo === "habilidade") return p.usarHabilidade(d.alvo);
+    if (d.tipo === "defender") return p.defender();
+    return p.atacar(d.alvo);
   }
 }

@@ -28,3 +28,9 @@ export class BatalhaInvalidaError extends Error {
         this.name = "BatalhaInvalidaError";
     }
 }
+export class EquipamentoInvalidoError extends Error {
+    constructor(motivo) {
+        super(motivo);
+        this.name = "EquipamentoInvalidoError";
+    }
+}

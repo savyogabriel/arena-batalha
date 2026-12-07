@@ -1,11 +1,16 @@
+import { EnergiaInsuficienteError } from "../Erros.js";
+import { IAAgressiva } from "../Estrategias.js";
 export class Batalha {
     constructor(participantes) {
         this._log = [];
         this._rodada = 0;
+        this._estrategia = new IAAgressiva();
         participantes.forEach(p => p.restaurar());
     }
     get log() { return this._log; }
     get rodada() { return this._rodada; }
+    get estrategia() { return this._estrategia; }
+    set estrategia(e) { this._estrategia = e; }
     terminou() {
         return this.lados().filter(lado => this.vivos(lado).length > 0).length < 2;
     }
@@ -20,15 +25,29 @@ export class Batalha {
             return [];
         this._rodada++;
         const mensagens = [`--- Rodada ${this._rodada} ---`];
-        const lados = this.lados();
-        for (const aliados of lados) {
+        for (const aliados of this.lados()) {
             for (const personagem of aliados) {
                 if (!personagem.estaVivo() || this.terminou())
                     continue;
-                const inimigos = this.inimigosDe(lados, aliados);
-                if (this.vivos(inimigos).length === 0)
+                const inimigos = this.vivos(this.inimigosDe(personagem));
+                if (inimigos.length === 0)
                     continue;
-                mensagens.push(this.agir(personagem, aliados, inimigos));
+                // Início do turno: efeitos como veneno e atordoamento
+                const inicio = personagem.iniciarTurno();
+                mensagens.push(...inicio.mensagens);
+                if (inicio.podeAgir) {
+                    const decisao = this._estrategia.decidir(personagem, this.vivos(aliados), inimigos);
+                    try {
+                        mensagens.push(this.executar(personagem, decisao));
+                    }
+                    catch (erro) {
+                        // A IA errou: tentou a habilidade sem energia e perde a vez
+                        if (!(erro instanceof EnergiaInsuficienteError))
+                            throw erro;
+                        mensagens.push(`${personagem.nome} tentou usar a habilidade sem energia e perdeu a vez! (${erro.message})`);
+                    }
+                }
+                this.depoisDaAcao(mensagens);
             }
         }
         if (this.terminou()) {
@@ -44,40 +63,20 @@ export class Batalha {
         }
         return mensagens;
     }
-    // O sistema decide a ação: usa a habilidade quando tem energia, senão ataca
-    agir(p, aliados, inimigos) {
-        const alvo = this.maisFraco(this.vivos(inimigos));
-        const temEnergia = p.energia >= p.custoHabilidade;
-        if (p.habilidadeEmAliado) {
-            const ferido = this.maisFraco(this.vivos(aliados));
-            if (temEnergia && ferido.vida < ferido.vidaMaxima * 0.7) {
-                return p.usarHabilidade(ferido);
-            }
-            return p.atacar(alvo);
-        }
-        return temEnergia ? p.usarHabilidade(alvo) : p.atacar(alvo);
-    }
+    // Ponto de extensão: a Sobrevivência troca de inimigo aqui
+    depoisDaAcao(_mensagens) { }
     vivos(lista) {
         return lista.filter(p => p.estaVivo());
     }
     // Junta os personagens de todos os outros lados
-    inimigosDe(lados, aliados) {
-        const inimigos = [];
-        for (const lado of lados) {
-            if (lado !== aliados) {
-                inimigos.push(...lado);
-            }
-        }
-        return inimigos;
+    inimigosDe(p) {
+        return this.lados().filter(lado => !lado.includes(p)).flat();
     }
-    // Escolhe o personagem com menos vida
-    maisFraco(lista) {
-        let escolhido = lista[0];
-        for (const p of lista) {
-            if (p.vida < escolhido.vida) {
-                escolhido = p;
-            }
-        }
-        return escolhido;
+    executar(p, d) {
+        if (d.tipo === "habilidade")
+            return p.usarHabilidade(d.alvo);
+        if (d.tipo === "defender")
+            return p.defender();
+        return p.atacar(d.alvo);
     }
 }

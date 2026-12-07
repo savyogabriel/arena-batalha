@@ -11,7 +11,14 @@ import { Sobrevivencia } from "../src/modelo/batalhas/Sobrevivencia.js";
 import {
   JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError,
   EnergiaInsuficienteError, BatalhaInvalidaError,
+  EquipamentoInvalidoError,
 } from "../src/modelo/Erros.js";
+import { Paladino } from "../src/modelo/Paladino.js";
+import { Necromante } from "../src/modelo/Necromante.js";
+import { Veneno, Atordoado, Escudo } from "../src/modelo/Efeitos.js";
+import { EQUIPAMENTOS, equipamentoPorNome } from "../src/modelo/Equipamento.js";
+import { IAAgressiva, IADefensiva, IAAleatoria } from "../src/modelo/Estrategias.js";
+import { BatalhaEquipes } from "../src/modelo/batalhas/BatalhaEquipes.js";
 
 let falhas = 0;
 
@@ -117,11 +124,110 @@ teste("Duelo termina com um vencedor", () => {
 
 teste("Sobrevivência: herói forte derrota todos os inimigos em sequência", () => {
   const heroi = new Vampiro(1, "Herói");
+  heroi.equipar(equipamentoPorNome("Espada longa")!);
+  heroi.equipar(equipamentoPorNome("Armadura de placas")!);
   const inimigos = [new Mago(2, "M1"), new Mago(3, "M2")];
   const batalha = new Sobrevivencia(heroi, inimigos);
   batalha.lutarAteOFim();
   esperar(batalha.terminou(), "batalha não terminou");
   esperar(heroi.estaVivo() && batalha.derrotados === 2, "o herói deveria vencer os dois magos");
+});
+
+teste("Defender corta o dano pela metade e recarrega energia", () => {
+  const mago = new Mago(1, "M");
+  mago.defender();
+  esperar(mago.energia === 45, `energia esperada 45, veio ${mago.energia}`);
+  mago.receberDano(20);
+  esperar(mago.vida === 70, `vida esperada 70, veio ${mago.vida}`);
+  mago.iniciarTurno(); // a defesa acaba no turno seguinte
+  esperar(!mago.defendendo, "ainda está defendendo");
+});
+
+teste("Veneno tira vida no início do turno e acaba", () => {
+  const g = new Guerreiro(1, "G");
+  g.adicionarEfeito(new Veneno(2, 5));
+  g.iniciarTurno();
+  g.iniciarTurno();
+  esperar(g.vida === 110, `vida esperada 110 (veneno ignora defesa), veio ${g.vida}`);
+  esperar(!g.temEfeito("Veneno"), "o veneno deveria ter acabado");
+});
+
+teste("Atordoado perde a vez", () => {
+  const m = new Mago(1, "M");
+  m.adicionarEfeito(new Atordoado());
+  esperar(!m.iniciarTurno().podeAgir, "deveria perder a vez");
+  esperar(m.iniciarTurno().podeAgir, "o atordoamento dura um turno só");
+});
+
+teste("Escudo absorve dano até se esgotar", () => {
+  const m = new Mago(1, "M");
+  m.adicionarEfeito(new Escudo(25));
+  m.receberDano(20);
+  esperar(m.vida === 80, "o escudo deveria absorver os 20");
+  m.receberDano(20); // sobram 5 no escudo
+  esperar(m.vida === 65, `vida esperada 65, veio ${m.vida}`);
+  esperar(!m.temEfeito("Escudo"), "escudo esgotado deveria sumir");
+});
+
+teste("Paladino protege um aliado ferido com escudo", () => {
+  const paladino = new Paladino(1, "P");
+  const aliado = new Mago(2, "M");
+  aliado.receberDano(40);
+  esperar(paladino.alvoDeApoio([paladino, aliado]) === aliado, "deveria escolher o mago ferido");
+  paladino.usarHabilidade(aliado);
+  esperar(aliado.temEfeito("Escudo"), "o aliado deveria ganhar escudo");
+});
+
+teste("Necromante envenena e rouba energia", () => {
+  const n = new Necromante(1, "N");
+  const alvo = new Mago(2, "M");
+  n.usarHabilidade(alvo);
+  esperar(alvo.temEfeito("Veneno"), "alvo sem veneno");
+  esperar(alvo.energia === 20 && n.energia === 20, `energias ${alvo.energia}/${n.energia}`);
+});
+
+teste("Mago queima o alvo com a bola de fogo", () => {
+  const mago = new Mago(1, "M");
+  const alvo = new Vampiro(2, "V");
+  mago.usarHabilidade(alvo);
+  esperar(alvo.temEfeito("Queimadura"), "alvo sem queimadura");
+});
+
+teste("Equipamentos somam bônus e têm limite", () => {
+  const m = new Mago(1, "M");
+  m.equipar(equipamentoPorNome("Espada longa")!);
+  m.equipar(equipamentoPorNome("Elmo de ferro")!);
+  esperar(m.ataque === 14 && m.vidaMaxima === 95 && m.vida === 95, `ataque ${m.ataque}, vida ${m.vida}/${m.vidaMaxima}`);
+  esperarErro(() => m.equipar(EQUIPAMENTOS[2]), EquipamentoInvalidoError);
+  m.desequipar("Elmo de ferro");
+  esperar(m.vidaMaxima === 80 && m.vida === 80, "vida deveria voltar ao normal");
+});
+
+teste("Cópia de personagem não compartilha efeitos", () => {
+  const m = new Mago(1, "M");
+  const copia = m.clonar();
+  copia.adicionarEfeito(new Veneno());
+  esperar(!m.temEfeito("Veneno"), "o original foi afetado");
+});
+
+teste("Estratégias sempre devolvem uma ação válida", () => {
+  for (const ia of [new IAAgressiva(), new IADefensiva(), new IAAleatoria()]) {
+    const b = new BatalhaEquipes([new Curandeiro(1, "C"), new Paladino(2, "P")], [new Ninja(3, "N"), new Necromante(4, "X")]);
+    b.estrategia = ia;
+    b.lutarAteOFim();
+    esperar(b.terminou() || b.rodada === 100, `${ia.nome} travou a batalha`);
+  }
+});
+
+teste("IA que tenta a habilidade sem energia perde a vez", () => {
+  const mago = new Mago(1, "M");
+  const alvo = new Vampiro(2, "V"); // não atordoa, então o mago sempre age
+  const duelo = new Duelo(mago, alvo);
+  // estratégia que sempre tenta a habilidade, com ou sem energia
+  duelo.estrategia = { nome: "Teimosa", decidir: (p, _aliados, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
+  duelo.proximaRodada(); // 30 de energia: a bola de fogo funciona
+  const mensagens = duelo.proximaRodada(); // 10 de energia: falha
+  esperar(mensagens.some(m => m.includes("sem energia e perdeu a vez")), "deveria avisar que perdeu a vez");
 });
 
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);

@@ -9,20 +9,20 @@ export class Vampiro extends Personagem {
   get descricaoHabilidade(): string { return "Mordida: 1,5x o ataque. Sempre recupera metade do dano que causa."; }
   get custoHabilidade(): number { return 15; }
 
-  // Recupera metade do dano causado, sem passar da vida máxima
-  private sugar(alvo: Personagem, vidaAntes: number): string {
-    const curado = this.curar(Math.floor((vidaAntes - alvo.vida) / 2));
+  // Recupera metade do dano causado (arredondada para baixo), sem passar da vida máxima
+  private sugar(dano: number): string {
+    const curado = this.curar(Math.floor(dano / 2));
     return ` ${this.nome} recuperou ${curado} de vida.`;
   }
 
   atacar(alvo: Personagem): string {
     const vidaAntes = alvo.vida;
-    return super.atacar(alvo) + this.sugar(alvo, vidaAntes);
+    const mensagem = super.atacar(alvo);
+    return mensagem + this.sugar(vidaAntes - alvo.vida);
   }
 
   protected efeitoHabilidade(alvo: Personagem): string {
-    const vidaAntes = alvo.vida;
     const dano = alvo.receberDano(Math.round(this.ataque * 1.5));
-    return `${this.nome} mordeu ${alvo.nome} e causou ${dano} de dano.` + this.sugar(alvo, vidaAntes);
+    return `${this.nome} mordeu ${alvo.nome} e causou ${dano} de dano.` + this.sugar(dano);
   }
 }

@@ -1,0 +1,30 @@
+import { Personagem } from "./Personagem.js";
+import { Escudo } from "./Efeitos.js";
+
+// Tanque que protege aliados com um escudo que absorve dano
+export class Paladino extends Personagem {
+  constructor(id: number, nome: string) {
+    super(id, nome, 130, 11);
+  }
+
+  get defesa(): number { return 2 + super.defesa; }
+  get classe(): string { return "Paladino"; }
+  get descricaoHabilidade(): string { return "Escudo divino: um aliado (ou ele mesmo) absorve até 30 de dano por 3 turnos. Tem 2 de defesa."; }
+  get custoHabilidade(): number { return 20; }
+  get habilidadeEmAliado(): boolean { return true; }
+
+  // Protege o primeiro aliado ferido (abaixo de 85% da vida) que ainda não tem escudo
+  alvoDeApoio(aliados: Personagem[]): Personagem | null {
+    for (const aliado of aliados) {
+      if (aliado.estaVivo() && !aliado.temEfeito("Escudo") && aliado.vida < aliado.vidaMaxima * 0.85) {
+        return aliado;
+      }
+    }
+    return null;
+  }
+
+  protected efeitoHabilidade(aliado: Personagem): string {
+    aliado.adicionarEfeito(new Escudo(30, 3));
+    return `${this.nome} envolveu ${aliado.nome} em um escudo divino.`;
+  }
+}

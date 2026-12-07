@@ -5,9 +5,7 @@ export class Arqueiro extends Personagem {
         this._chanceCritico = 0.3;
     }
     get chanceCritico() { return this._chanceCritico; }
-    set chanceCritico(valor) {
-        this._chanceCritico = Math.min(1, Math.max(0, valor));
-    }
+    set chanceCritico(valor) { this._chanceCritico = valor; }
     get classe() { return "Arqueiro"; }
     get descricaoHabilidade() { return "Chuva de flechas: 2x o ataque. Ataques normais têm 30% de chance de crítico (dano dobrado)."; }
     get custoHabilidade() { return 15; }
