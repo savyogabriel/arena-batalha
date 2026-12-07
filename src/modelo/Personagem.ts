@@ -27,6 +27,7 @@ export class Personagem {
   get classe(): string { return "Personagem"; }
   get descricaoHabilidade(): string { return "Sem habilidade especial."; }
   get custoHabilidade(): number { return 10; }
+  get habilidadeEmAliado(): boolean { return false; }
 
   estaVivo(): boolean {
     return this._vida > 0;
