@@ -15,9 +15,13 @@
     if (t) document.documentElement.dataset.tema = t;
   </script>
 </head>
-<body>
+<body data-pagina="arena">
   <header class="topo">
     <h1>Arena de Batalha</h1>
+    <nav class="navegacao" aria-label="Páginas do jogo">
+      <a id="nav-arena" href="#arena" aria-current="page"><span>Arena</span></a>
+      <a id="nav-vila" href="#vila"><span>Vila</span></a>
+    </nav>
     <div class="topo-acoes">
     <span id="moedas" class="moedas" title="Moedas: ganhe lutando e gaste na loja">🪙 0</span>
     <button id="alternar-som" class="botao-icone" type="button" aria-pressed="true" aria-label="Efeitos sonoros" title="Efeitos sonoros">🔊</button>
@@ -97,7 +101,7 @@
 
   <main class="layout">
     <section class="painel montar" aria-labelledby="t-montar">
-      <h2 id="t-montar">Montar batalha</h2>
+      <h2 id="t-montar" tabindex="-1">Montar batalha</h2>
       <div class="opcoes-batalha">
         <div class="campo">
           <label for="modo">Modo</label>
@@ -197,48 +201,56 @@
       <div id="lista" class="cartoes"></div>
     </section>
 
-    <section class="painel extras" aria-label="Loja, conquistas e simulador">
-      <details class="bloco" id="painel-loja">
-        <summary>Loja</summary>
+  </main>
+
+  <main id="vila" class="vila" aria-labelledby="t-vila">
+    <div class="vila-cabeca">
+      <div id="vila-panorama" class="vila-panorama"></div>
+      <div class="vila-titulo">
+        <h2 id="t-vila" tabindex="-1">A Vila</h2>
+        <p class="vila-sub">Entre lutas: compre, forje, estude e confira seus feitos.</p>
+      </div>
+    </div>
+    <div class="vila-corpo">
+      <div id="vila-abas" class="vila-abas" role="tablist" aria-label="Lugares da vila" aria-orientation="vertical"></div>
+
+      <section id="painel-loja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-loja" tabindex="0" hidden>
         <p class="ajuda">Itens comuns são grátis. Raros e épicos custam moedas, que você ganha lutando. Depois de comprar, equipe pelo cartão do personagem.</p>
         <div id="loja" class="loja"></div>
-        <h3 class="subtitulo">Forja</h3>
+      </section>
+      <section id="painel-forja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-forja" tabindex="0" hidden>
         <p class="ajuda">Funda 3 itens raros num épico, ou 2 épicos num lendário (com uma passiva única). Os itens usados somem.</p>
         <div id="fusao" class="fusao"></div>
-      </details>
-      <details class="bloco" id="painel-conquistas">
-        <summary>Conquistas <span id="contagem-conquistas"></span></summary>
+      </section>
+      <section id="painel-conquistas" class="lugar-painel" role="tabpanel" aria-labelledby="aba-conquistas" tabindex="0" hidden>
+        <p class="ajuda">Estandartes conquistados <span id="contagem-conquistas"></span></p>
         <ul id="conquistas" class="conquistas"></ul>
-      </details>
-      <details class="bloco" id="painel-simulador">
-        <summary>Simulador de balanceamento</summary>
+      </section>
+      <section id="painel-bestiario" class="lugar-painel" role="tabpanel" aria-labelledby="aba-bestiario" tabindex="0" hidden>
+        <p class="ajuda">Tudo o que seus heróis já enfrentaram.</p>
+        <div id="bestiario"></div>
+      </section>
+      <section id="painel-grimorio" class="lugar-painel" role="tabpanel" aria-labelledby="aba-grimorio" tabindex="0" hidden>
+        <h3 class="subtitulo">Combos</h3>
+        <p class="ajuda">Uma habilidade que acerta um alvo com certo efeito dispara um bônus.</p>
+        <ul id="combos" class="vantagens"></ul>
+        <div data-divisor></div>
+        <h3 class="subtitulo">Vantagens entre classes</h3>
+        <p class="ajuda">Quem tem vantagem causa 25% a mais de dano.</p>
+        <ul id="vantagens" class="vantagens"></ul>
+      </section>
+      <section id="painel-treino" class="lugar-painel" role="tabpanel" aria-labelledby="aba-treino" tabindex="0" hidden>
         <p class="ajuda">Roda centenas de duelos sem animação (cada classe contra todas as outras, nível 1, sem itens) e mostra a taxa de vitória.</p>
         <button id="simular" class="secundario">Simular 100 duelos por par</button>
         <div id="simulacao"></div>
         <div id="matriz" class="matriz"></div>
-      </details>
-      <details class="bloco" id="painel-bestiario">
-        <summary>Bestiário</summary>
-        <p class="ajuda">Tudo o que seus heróis já enfrentaram.</p>
-        <div id="bestiario"></div>
-      </details>
-      <details class="bloco">
-        <summary>Combos</summary>
-        <p class="ajuda">Uma habilidade que acerta um alvo com certo efeito dispara um bônus.</p>
-        <ul id="combos" class="vantagens"></ul>
-      </details>
-      <details class="bloco">
-        <summary>Vantagens entre classes</summary>
-        <p class="ajuda">Quem tem vantagem causa 25% a mais de dano.</p>
-        <ul id="vantagens" class="vantagens"></ul>
-      </details>
-      <p class="ajuda">O progresso fica salvo neste navegador.
-        <button id="exportar-save" type="button" class="secundario">Exportar</button>
-        <label class="secundario botao-arquivo">Importar<input id="importar-save" type="file" accept="application/json,.json" class="visualmente-oculto"></label>
-        <button id="apagar-save" type="button" class="link-perigo">Apagar progresso</button></p>
-    </section>
+      </section>
+    </div>
+    <p class="ajuda vila-save">O progresso fica salvo neste navegador.
+      <button id="exportar-save" type="button" class="secundario">Exportar</button>
+      <label class="secundario botao-arquivo">Importar<input id="importar-save" type="file" accept="application/json,.json" class="visualmente-oculto"></label>
+      <button id="apagar-save" type="button" class="link-perigo">Apagar progresso</button></p>
   </main>
-
 
   <script type="module" src="dist/src/ui/app.js"></script>
 </body>

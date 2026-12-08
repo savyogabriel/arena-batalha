@@ -615,11 +615,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.75rem; }
 .legenda span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
-.extras { margin-top: 16px; grid-column: 1 / -1; }
-.bloco { border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); margin-bottom: 10px; }
-.bloco summary { cursor: pointer; padding: 10px 14px; font-weight: 700; color: var(--destaque); }
-.bloco > :not(summary) { margin-left: 14px; margin-right: 14px; }
-.bloco > :last-child { margin-bottom: 14px; }
 .loja { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
 .loja .item { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--borda); border-radius: 8px; background: var(--painel); }
 .loja .item small { color: var(--texto-2); }
@@ -736,3 +731,167 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 .campo.inativo, .checar.inativo { opacity: 0.55; }
 .campo.inativo select, .checar.inativo { cursor: not-allowed; }
 .motivo { margin-top: 8px; font-style: italic; }
+
+/* ================= Vila: segunda página (#vila) ================= */
+/* Janela de RPG: sempre escura, como a tela da luta, nos dois temas */
+:root { --janela: #1b1830; --janela-2: #262143; --janela-borda: #f4efff; --janela-texto: #f4efff; --janela-texto-2: #b9b0d6; }
+
+body[data-pagina="arena"] .vila { display: none; }
+body[data-pagina="vila"] .arena, body[data-pagina="vila"] .layout { display: none; }
+
+/* Navegação Arena | Vila no topo */
+.topo { flex-wrap: wrap; }
+.navegacao { display: flex; gap: 4px; padding: 4px; margin-right: auto; margin-left: clamp(8px, 3vw, 32px); background: var(--painel-2); border: 1px solid var(--borda); border-radius: 10px; }
+.navegacao a {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px 4px 10px;
+  border-radius: 7px; color: var(--texto-2); text-decoration: none;
+  font-family: var(--fonte-titulo); font-size: 0.85rem;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.navegacao a:hover { color: var(--texto); background: color-mix(in srgb, var(--painel) 70%, transparent); }
+.navegacao a[aria-current] { background: var(--painel); color: var(--texto); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08); }
+.pixel { image-rendering: pixelated; flex: none; }
+.nav-icone { width: 20px; height: 20px; }
+.navegacao a[aria-current] .nav-icone { animation: pulo 520ms steps(3, end) 1; }
+@keyframes pulo { 40% { transform: translateY(-3px); } }
+
+/* Entrada da página: a cortina de RPG abre do centro */
+body[data-pagina="vila"] .vila { animation: cortina 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes cortina { from { clip-path: inset(0 50% 0 50%); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+
+.vila { display: grid; gap: 16px; }
+
+/* Cabeça: panorama em pixel art com o título por cima */
+.vila-cabeca { position: relative; overflow: hidden; border: 4px solid #14111f; border-radius: 4px; background: #14111f; }
+.vila-panorama svg { display: block; width: 100%; height: clamp(150px, 24vw, 260px); }
+.vila-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 12px clamp(12px, 2.5vw, 20px) 14px; background: var(--janela); border-top: 2px solid #5a5290; }
+.vila-titulo h2 { margin: 0; color: #fff8e6; font-size: clamp(1.2rem, 3vw, 1.6rem); }
+.vila-sub { margin: 0; color: var(--janela-texto-2); font-size: 0.9rem; }
+.panorama .ceu { fill: #f2b66b; }
+.panorama .morro { fill: #b27a55; }
+.panorama .chao { fill: #5d8a3a; }
+.panorama .astro { fill: #fff1b8; }
+.panorama .estrela { fill: #fff; opacity: 0; }
+.panorama .janela { fill: #3b2a4a; }
+.panorama .chama { fill: #ffb43a; animation: chama 600ms steps(2, end) infinite; transform-box: fill-box; transform-origin: bottom; }
+@keyframes chama { 50% { fill: #ff7a2a; transform: scaleY(1.5); } }
+.panorama .fumaca rect { fill: #c9c4d6; opacity: 0.7; animation: fumaca 2.4s steps(6, end) infinite; }
+.panorama .fumaca rect:nth-child(2) { animation-delay: -0.8s; }
+.panorama .fumaca rect:nth-child(3) { animation-delay: -1.6s; }
+@keyframes fumaca { from { transform: translateY(4px); opacity: 0.8; } to { transform: translateY(-10px); opacity: 0; } }
+.panorama .bandeira { animation: bandeira 900ms steps(2, end) infinite; transform-box: fill-box; transform-origin: left; }
+@keyframes bandeira { 50% { transform: scaleX(0.75) skewY(8deg); } }
+/* À noite (tema escuro) o céu escurece, as estrelas piscam e as janelas acendem */
+:root[data-tema="escuro"] .panorama .ceu { fill: #1d1a3a; }
+:root[data-tema="escuro"] .panorama .morro { fill: #2d2950; }
+:root[data-tema="escuro"] .panorama .chao { fill: #23402a; }
+:root[data-tema="escuro"] .panorama .janela { fill: #ffd27a; }
+:root[data-tema="escuro"] .panorama .estrela { animation: estrela 2.8s steps(2, end) infinite; animation-delay: calc(var(--i) * -0.37s); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .panorama .ceu { fill: #1d1a3a; }
+  :root:not([data-tema="claro"]) .panorama .morro { fill: #2d2950; }
+  :root:not([data-tema="claro"]) .panorama .chao { fill: #23402a; }
+  :root:not([data-tema="claro"]) .panorama .janela { fill: #ffd27a; }
+  :root:not([data-tema="claro"]) .panorama .estrela { animation: estrela 2.8s steps(2, end) infinite; animation-delay: calc(var(--i) * -0.37s); }
+}
+@keyframes estrela { 50% { opacity: 1; } }
+.panorama .predio { cursor: pointer; transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), filter 200ms ease-out; }
+.panorama .predio:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.panorama .predio.ativo { transform: translateY(-3px); filter: brightness(1.15) drop-shadow(0 0 1px #fff8e6); }
+
+/* Corpo: menu de comandos à esquerda, lugar à direita */
+.vila-corpo { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 820px) { .vila-corpo { grid-template-columns: 230px 1fr; } }
+
+.vila-abas {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 8px;
+  background: var(--janela); color: var(--janela-texto);
+  border: 2px solid var(--janela-borda); border-radius: 6px;
+  box-shadow: inset 0 0 0 2px var(--janela), inset 0 0 0 3px #5a5290, 0 4px 14px rgb(20 17 31 / 0.25);
+}
+@media (min-width: 820px) { .vila-abas { position: sticky; top: 12px; } }
+@media (max-width: 819px) {
+  .vila-abas { flex-direction: row; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #5a5290 transparent; }
+  .vila-abas .aba { flex: none; }
+  .vila-abas .cursor { display: none; }
+}
+.aba {
+  display: grid; grid-template-columns: 8px 24px 1fr auto; align-items: center; gap: 8px;
+  min-height: 44px; padding: 6px 10px 6px 4px; text-align: left;
+  background: transparent; color: var(--janela-texto-2); border: 0; border-radius: 4px;
+  font-family: var(--fonte-titulo); font-weight: 400; font-size: 0.85rem;
+}
+.aba:hover { color: var(--janela-texto); background: var(--janela-2); }
+.aba[aria-selected="true"] { color: #fff8e6; background: linear-gradient(90deg, #3a3170, var(--janela-2) 80%); }
+.aba:focus-visible { outline: 2px solid #f6d36b; outline-offset: -2px; }
+.aba .cursor { width: 6px; height: 7px; visibility: hidden; }
+.aba[aria-selected="true"] .cursor { visibility: visible; animation: cursor 700ms steps(2, end) infinite; }
+@keyframes cursor { 50% { transform: translateX(3px); } }
+.aba-icone { width: 24px; height: 24px; }
+.aba[aria-selected="true"] .aba-icone { animation: pulo 480ms steps(3, end) 1; }
+.aba-contagem { font-size: 0.7rem; color: #f6d36b; font-variant-numeric: tabular-nums; }
+
+/* O lugar aberto */
+.lugar-painel {
+  min-width: 0; padding: clamp(14px, 2.5vw, 24px);
+  background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra);
+  animation: lugar-entra 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lugar-painel:focus-visible { outline-offset: 4px; }
+@keyframes lugar-entra { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
+
+/* Balcão: o NPC do lugar e a caixa de diálogo */
+.balcao { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
+.npc {
+  width: 64px; height: 72px; flex: none; image-rendering: pixelated;
+  animation: respirar 1.2s steps(2, end) infinite;
+}
+@keyframes respirar { 50% { transform: translateY(-2px); } }
+.dialogo {
+  position: relative; flex: 1; min-width: 0; padding: 10px 14px 12px;
+  background: var(--janela); color: var(--janela-texto);
+  border: 2px solid var(--janela-borda); border-radius: 6px;
+  box-shadow: inset 0 0 0 2px var(--janela), inset 0 0 0 3px #5a5290;
+  cursor: pointer;
+}
+.dialogo::before { /* rabicho do balão apontando para o NPC */
+  content: ""; position: absolute; left: -9px; bottom: 14px; width: 8px; height: 8px;
+  background: var(--janela-borda); clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.dialogo-nome { margin: 0 0 4px; font-family: var(--fonte-titulo); font-size: 0.75rem; color: #f6d36b; }
+.dialogo-fala { margin: 0; min-height: 3em; font-size: 0.95rem; line-height: 1.5; max-width: 65ch; }
+.lugar { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.15rem; }
+.lugar-icone { width: 28px; height: 28px; }
+
+/* Divisor ornamental em pixels */
+.divisor { display: flex; align-items: center; gap: 8px; margin: 10px 0 16px; color: var(--destaque); }
+.divisor-linha {
+  flex: 1; height: 4px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 10px) 0 0 / 100% 4px;
+  opacity: 0.55;
+}
+.divisor-gema { width: 18px; height: 14px; image-rendering: pixelated; animation: brilho 3s steps(1, end) infinite; }
+@keyframes brilho { 0%, 88% { filter: none; } 92% { filter: brightness(1.6); } 96% { filter: brightness(1.2); } }
+.lugar-painel .subtitulo { font-family: var(--fonte-titulo); font-weight: 400; color: var(--texto); font-size: 0.9rem; margin-top: 4px; }
+
+/* Conteúdo dos lugares, agora com espaço próprio */
+.lugar-painel > .ajuda:first-of-type { margin-top: 0; }
+.lugar-painel .loja { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.lugar-painel .loja .item { border-width: 1px; transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease-out; }
+.lugar-painel .loja .item:hover { transform: translateY(-2px); box-shadow: var(--sombra); }
+.lugar-painel .conquistas { margin: 14px 0 0; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.lugar-painel .conquistas li { padding: 10px 12px; }
+.lugar-painel .conquistas li.obtida { border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda)); background: color-mix(in srgb, var(--botao) 8%, var(--painel)); }
+.lugar-painel .conquistas li.obtida .icone { animation: pulo 700ms steps(3, end) 1; }
+.lugar-painel .conquistas .icone .pixel { width: 24px; height: 24px; }
+.lugar-painel .vantagens { font-size: 0.9rem; line-height: 1.6; }
+.vila-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-pagina="vila"] .vila, .lugar-painel, .npc, .aba .cursor, .aba-icone, .nav-icone, .divisor-gema,
+  .panorama *, .conquistas .icone { animation: none !important; }
+  .panorama .estrela { opacity: 0.8; }
+}
+h2[tabindex="-1"]:focus { outline: none; }

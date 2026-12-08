@@ -37,6 +37,7 @@ import { observar, gravar, Evento } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar } from "./cena.js";
 import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique } from "./som.js";
 import { salvar, carregar, apagarSave, Progresso, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
+import { icone } from "./vila.js";
 import { Retrato, fotografar, animarDiferencas, destacarVencedores, animarEntrada } from "./animacoes.js";
 
 // ---------- Estado ----------
@@ -996,7 +997,7 @@ function desenharConquistas(): void {
   elemento("contagem-conquistas").textContent = `(${progresso.conquistas.size}/${CONQUISTAS.length})`;
   elemento("conquistas").innerHTML = CONQUISTAS.map(c => {
     const obtida = progresso.conquistas.has(c.id);
-    return `<li class="${obtida ? "obtida" : "bloqueada"}"><span class="icone" aria-hidden="true">${obtida ? c.icone : "🔒"}</span>
+    return `<li class="${obtida ? "obtida" : "bloqueada"}"><span class="icone" aria-hidden="true">${obtida ? c.icone : icone("cadeado")}</span>
       <div><b>${esc(c.nome)}</b><small>${esc(c.descricao)}</small></div><span class="visualmente-oculto">${obtida ? "obtida" : "bloqueada"}</span></li>`;
   }).join("");
 }
