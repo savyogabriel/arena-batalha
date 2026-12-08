@@ -1645,14 +1645,51 @@ elemento("nova-batalha").addEventListener("click", () => {
   elemento("iniciar").focus({ preventScroll: true });
 });
 
-// "2 jogadores" só faz sentido quando o lado A também é controlado
-function sincronizarJogadores(): void {
+// Opções que dependem umas das outras: o que não vale para a luta montada fica
+// desligado, com o motivo dito ao lado, em vez de aceitar um ajuste que seria ignorado.
+let controlarAntesDoDesafio: boolean | null = null;
+function definirAtivo(campo: string, entrada: HTMLInputElement | HTMLSelectElement, ativo: boolean): void {
+  entrada.disabled = !ativo;
+  elemento(campo).classList.toggle("inativo", !ativo);
+}
+function mostrarMotivo(id: string, texto: string): void {
+  elemento(id).textContent = texto;
+  elemento(id).hidden = !texto;
+}
+function sincronizarOpcoes(): void {
+  const modo = valor("modo");
   const controlar = elemento("controlar") as HTMLInputElement;
   const dois = elemento("dois-jogadores") as HTMLInputElement;
-  dois.disabled = !controlar.checked && valor("modo") !== "draft";
-  if (dois.disabled) dois.checked = false;
-  elemento("campo-dois").classList.toggle("inativo", dois.disabled);
+  const pers = elemento("personalidades") as HTMLInputElement;
+  const ia = elemento("ia") as HTMLSelectElement;
+  const arena = elemento("arena-escolha") as HTMLSelectElement;
+  const desafio = modo === "desafio";
+
+  // Desafio diário: você sempre comanda, contra a IA difícil, na arena do dia
+  if (desafio && controlarAntesDoDesafio === null) { controlarAntesDoDesafio = controlar.checked; controlar.checked = true; }
+  if (!desafio && controlarAntesDoDesafio !== null) { controlar.checked = controlarAntesDoDesafio; controlarAntesDoDesafio = null; }
+  definirAtivo("campo-controlar", controlar, !desafio);
+  arena.disabled = desafio;
+  arena.closest(".campo")?.classList.toggle("inativo", desafio);
+
+  // "2 jogadores": exige o lado A no comando (no draft, o lado B pode ser só humano)
+  const doisPossivel = !elemento("campo-dois").hidden && (controlar.checked || modo === "draft");
+  if (!doisPossivel) dois.checked = false;
+  definirAtivo("campo-dois", dois, doisPossivel);
+  mostrarMotivo("motivo-jogadores",
+    desafio ? "No desafio diário você sempre comanda o lado A."
+    : !elemento("campo-dois").hidden && !doisPossivel ? "Para jogar a dois, marque primeiro que você controla o lado A." : "");
+
+  // Sem nenhum lutador da IA, nada no grupo da IA vale
+  const semIA = desafio || (dois.checked && controlar.checked);
+  if (semIA) pers.checked = false;
+  definirAtivo("campo-personalidades", pers, !semIA);
+  definirAtivo("campo-ia", ia, !semIA && !pers.checked);
+  elemento("grupo-ia").classList.toggle("inativo", semIA);
+  mostrarMotivo("motivo-ia",
+    desafio ? "O desafio diário usa sempre a IA difícil."
+    : semIA ? "Com 2 jogadores, ninguém é controlado pela IA."
+    : pers.checked ? "Cada inimigo sorteia o próprio comportamento; desmarque para escolher um só." : "");
 }
-elemento("controlar").addEventListener("change", sincronizarJogadores);
-elemento("modo").addEventListener("change", sincronizarJogadores);
-sincronizarJogadores();
+for (const id of ["controlar", "dois-jogadores", "personalidades", "modo"]) elemento(id).addEventListener("change", sincronizarOpcoes);
+sincronizarOpcoes();

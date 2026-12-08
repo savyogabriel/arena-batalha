@@ -117,24 +117,33 @@
           <label for="arena-escolha">Arena</label>
           <select id="arena-escolha"></select>
         </div>
-        <div class="campo">
-          <label for="ia">Comportamento da IA</label>
-          <select id="ia">
-            <option value="agressiva">Agressiva</option>
-            <option value="defensiva">Defensiva</option>
-            <option value="aleatoria">Aleatória</option>
-            <option value="facil">Fácil</option>
-            <option value="oportunista">Oportunista</option>
-            <option value="dificil">Difícil (olha um turno à frente)</option>
-          </select>
-        </div>
       </div>
       <p id="ajuda-modo" class="ajuda"></p>
       <p id="ajuda-arena" class="ajuda"></p>
-      <label class="checar"><input type="checkbox" id="controlar"> Eu controlo o lado A (escolho as ações de cada turno)</label>
-      <label class="checar" id="campo-dois"><input type="checkbox" id="dois-jogadores"> 2 jogadores no mesmo computador (o lado B também é controlado)</label>
-      <label class="checar"><input type="checkbox" id="personalidades"> Personalidades variadas: cada inimigo ganha uma IA sorteada</label>
-
+      <div class="grupos-controle">
+        <fieldset class="grupo" id="grupo-jogadores">
+          <legend>Quem joga</legend>
+          <label class="checar" id="campo-controlar"><input type="checkbox" id="controlar"> Eu controlo o lado A (escolho as ações de cada turno)</label>
+          <label class="checar" id="campo-dois"><input type="checkbox" id="dois-jogadores"> 2 jogadores no mesmo computador (o lado B também é controlado)</label>
+          <p id="motivo-jogadores" class="ajuda motivo" hidden></p>
+        </fieldset>
+        <fieldset class="grupo" id="grupo-ia">
+          <legend>Adversário (IA)</legend>
+          <div class="campo" id="campo-ia">
+            <label for="ia">Comportamento da IA</label>
+            <select id="ia">
+              <option value="agressiva">Agressiva</option>
+              <option value="defensiva">Defensiva</option>
+              <option value="aleatoria">Aleatória</option>
+              <option value="facil">Fácil</option>
+              <option value="oportunista">Oportunista</option>
+              <option value="dificil">Difícil (olha um turno à frente)</option>
+            </select>
+          </div>
+          <label class="checar" id="campo-personalidades"><input type="checkbox" id="personalidades"> Personalidades variadas: cada inimigo ganha uma IA sorteada</label>
+          <p id="motivo-ia" class="ajuda motivo" hidden></p>
+        </fieldset>
+      </div>
       <div id="painel-campanha" class="modo-especial" hidden></div>
       <div id="painel-draft" class="modo-especial" hidden></div>
       <div id="painel-desafio" class="modo-especial" hidden></div>
