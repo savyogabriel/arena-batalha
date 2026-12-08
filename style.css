@@ -649,3 +649,64 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .palco[data-tema="templo"]::after { background: radial-gradient(circle at 50% 0, rgb(255 240 180 / 0.35), transparent 70%); }
 .palco[data-tema="pantano"]::after { background: linear-gradient(rgb(40 90 40 / 0.25), rgb(60 120 50 / 0.4)); }
 .palco[data-tema="tempestade"]::after { background: rgb(10 10 30 / 0.35); }
+
+/* ---------- Versão 5 ---------- */
+
+kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; border: 1px solid var(--borda); border-bottom-width: 2px; border-radius: 4px; background: var(--painel-2); }
+.atalhos { margin-top: 4px; }
+.comando[data-jogador="1"] { border-color: #4f8cf0; }
+.comando[data-jogador="2"] { border-color: #ef5a4c; }
+.poder-arena:not([disabled]) { border-color: var(--destaque); }
+
+/* Marcadores no HUD: linha, personalidade e intenção da IA */
+.marcadores { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; font-size: 0.72rem; }
+.marcadores .intencao { padding: 0 5px; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; white-space: nowrap; }
+
+/* Talentos e formação no cartão */
+.talento-escolha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; padding: 6px; border: 1px dashed var(--destaque); border-radius: 8px; }
+.talento-escolha > span { width: 100%; font-weight: 700; font-size: 0.8rem; }
+.talento-escolha button { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 140px; text-align: left; }
+.talento-escolha small { font-weight: 400; color: var(--texto-2); }
+
+/* Modos especiais */
+.modo-especial { margin: 12px 0; padding: 12px; border: 2px solid var(--borda); border-radius: var(--raio); background: var(--painel-2); }
+.modo-especial .subtitulo { margin-top: 0; }
+.status-campanha { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.status-campanha .barra { flex: 1 1 160px; }
+.mapa-campanha { display: flex; gap: 6px; list-style: none; padding: 10px 0; margin: 0; overflow-x: auto; }
+.mapa-campanha .camada { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 4px; border-right: 1px dotted var(--borda); }
+.mapa-campanha .camada:last-child { border-right: 0; }
+.no-mapa { width: 44px; height: 44px; padding: 0; font-size: 1.2rem; border-radius: 50%; }
+.no-mapa[disabled] { opacity: 0.4; }
+.no-mapa:not([disabled]) { border: 2px solid var(--destaque); box-shadow: 0 0 0 3px rgb(224 165 38 / 0.25); }
+.no-mapa.visitado { opacity: 0.7; background: var(--trilho); }
+.no-mapa.atual { opacity: 1; outline: 3px solid var(--foco); }
+.acao-campanha { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acao-campanha p { width: 100%; margin: 0; }
+.resultado-campanha.vitoria { color: var(--vida); font-weight: 700; }
+.resultado-campanha.derrota { color: var(--perigo); font-weight: 700; }
+.diario { font-size: 0.8rem; color: var(--texto-2); margin: 6px 0; padding-left: 18px; }
+
+.draft-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.draft-lados .canto-a { border-left: 4px solid #2f6fd6; padding-left: 8px; }
+.draft-lados .canto-b { border-left: 4px solid #c8362b; padding-left: 8px; }
+.classes-draft { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.regra-dia { font-size: 1.05rem; }
+
+/* Forja, bestiário e matriz */
+.fusao fieldset { border: 0; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.raridade-lendario { border-color: #f0b847; background: linear-gradient(90deg, rgb(240 184 71 / 0.25), transparent); }
+.tabela-bestiario { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.tabela-bestiario th, .tabela-bestiario td { padding: 3px 6px; border-bottom: 1px solid var(--borda); text-align: left; }
+.tabela-bestiario .desconhecido { color: var(--texto-2); font-style: italic; }
+.heatmap { border-collapse: collapse; font-size: 0.75rem; }
+.heatmap th, .heatmap td { padding: 3px 5px; text-align: center; }
+.heatmap td { color: #fff; font-weight: 700; min-width: 30px; }
+.heatmap td.vazio { background: var(--trilho); color: var(--texto-2); }
+.botao-arquivo { display: inline-block; padding: 4px 10px; border: 1px solid var(--borda); border-radius: 6px; cursor: pointer; }
+.botao-arquivo:focus-within { outline: 3px solid var(--foco); outline-offset: 2px; }
+.botao-link { font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .no-mapa, .talento-escolha button { transition: none; }
+}

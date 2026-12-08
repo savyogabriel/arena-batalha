@@ -67,3 +67,38 @@ export class UltimateIndisponivelError extends Error {
     this.name = "UltimateIndisponivelError";
   }
 }
+
+export class TalentoInvalidoError extends Error {
+  constructor(motivo: string) {
+    super(`Talento inválido: ${motivo}`);
+    this.name = "TalentoInvalidoError";
+  }
+}
+
+export class DraftInvalidoError extends Error {
+  constructor(motivo: string) {
+    super(`Draft inválido: ${motivo}`);
+    this.name = "DraftInvalidoError";
+  }
+}
+
+export class CampanhaInvalidaError extends Error {
+  constructor(motivo: string) {
+    super(`Campanha: ${motivo}`);
+    this.name = "CampanhaInvalidaError";
+  }
+}
+
+export class FusaoInvalidaError extends Error {
+  constructor(motivo: string) {
+    super(`Fusão inválida: ${motivo}`);
+    this.name = "FusaoInvalidaError";
+  }
+}
+
+export class SaveInvalidoError extends Error {
+  constructor(motivo: string) {
+    super(`Arquivo de progresso inválido: ${motivo}`);
+    this.name = "SaveInvalidoError";
+  }
+}

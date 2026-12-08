@@ -1,3 +1,4 @@
+import { aleatorio } from "./Aleatorio.js";
 import { Personagem } from "./Personagem.js";
 import { Veneno } from "./Efeitos.js";
 
@@ -16,7 +17,7 @@ export class Ninja extends Personagem {
   get custoHabilidade(): number { return 20; }
 
   receberDano(dano: number): number {
-    if (Math.random() < this._chanceEsquiva) {
+    if (aleatorio() < this._chanceEsquiva) {
       this.registrarEsquiva();
       return 0; // desviou
     }

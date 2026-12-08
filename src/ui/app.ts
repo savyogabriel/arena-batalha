@@ -6,13 +6,24 @@ import { BatalhaEquipes } from "../modelo/batalhas/BatalhaEquipes.js";
 import { Sobrevivencia } from "../modelo/batalhas/Sobrevivencia.js";
 import { Campal } from "../modelo/batalhas/Campal.js";
 import { Torneio } from "../modelo/batalhas/Torneio.js";
-import { ESTRATEGIAS, Decisao, TipoAcao } from "../modelo/Estrategias.js";
+import { ESTRATEGIAS, Decisao, TipoAcao, PERSONALIDADES } from "../modelo/Estrategias.js";
 import { MAX_EQUIPAMENTOS, equipamentoPorNome } from "../modelo/Equipamento.js";
 import {
   JogadorDuplicadoError, JogadorNaoEncontradoError, JogadorDerrotadoError, EnergiaInsuficienteError,
   BatalhaInvalidaError, EquipamentoInvalidoError, CadastroInvalidoError,
   SaldoInsuficienteError, HabilidadeBloqueadaError, UltimateIndisponivelError,
+  TalentoInvalidoError, DraftInvalidoError, CampanhaInvalidaError, FusaoInvalidaError, SaveInvalidoError,
 } from "../modelo/Erros.js";
+import { semear, novaSemente, sortear } from "../modelo/Aleatorio.js";
+import { opcoesDoNivel, talentoPorId } from "../modelo/Talentos.js";
+import { COMBOS } from "../modelo/Combos.js";
+import { Campanha, ICONES_NO, CAMADAS } from "../modelo/Campanha.js";
+import { Draft } from "../modelo/Draft.js";
+import { gerarDesafio, hoje, pontuarDesafio, REGRAS, Regra, Desafio } from "../modelo/Desafio.js";
+import { registrarNoBestiario } from "../modelo/Bestiario.js";
+import { criarPersonagem } from "../modelo/Fabrica.js";
+import { DecisaoGravada } from "../modelo/batalhas/Batalha.js";
+import { LutaCompartilhada, fichaDe, lutadorDe, codificar, decodificar } from "./compartilhar.js";
 import { ARENAS, arenaPorChave } from "../modelo/Arenas.js";
 import { VANTAGENS } from "../modelo/Vantagens.js";
 import { sinergiasDe } from "../modelo/Sinergias.js";
@@ -25,13 +36,13 @@ import { OPCOES, CAMPOS, Aparencia, aparencias, aparenciaDe, spriteURL } from ".
 import { observar, gravar, Evento } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar } from "./cena.js";
 import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique } from "./som.js";
-import { salvar, carregar, apagarSave, Progresso } from "./salvamento.js";
+import { salvar, carregar, apagarSave, Progresso, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
 import { Retrato, fotografar, animarDiferencas, destacarVencedores, animarEntrada } from "./animacoes.js";
 
 // ---------- Estado ----------
 
 const jogo = new Jogo();
-let progresso: Progresso = { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0 };
+let progresso: Progresso = progressoVazio();
 let batalha: Batalha | null = null;
 let participantes: Personagem[] = [];
 let tamanhoLadoA = 0;
@@ -45,6 +56,16 @@ let recompensado = false;
 let automatico = false;
 let velocidade = 1;
 let replayAtual = 0; // muda a cada replay: um replay antigo para quando vê que não é mais o atual
+// Contexto da luta atual: decide recompensas e o que acontece no fim
+type Contexto = "normal" | "campanha" | "draft" | "desafio" | "link";
+let contexto: Contexto = "normal";
+let iaAtual = "agressiva";
+let lutaAtual: LutaCompartilhada | null = null; // ficha da luta, para o link de replay
+let filaDoLink: DecisaoGravada[] = []; // decisões a refazer numa luta aberta por link
+let campanha: Campanha | null = null;
+let draft: Draft | null = null;
+let desafioAtual: Desafio | null = null;
+let diarioCampanha: string[] = [];
 
 function guardar(): void {
   salvar(jogo, progresso);
@@ -137,6 +158,11 @@ function traduzirErro(e: unknown): { titulo: string; detalhe: string } {
   if (e instanceof UltimateIndisponivelError) {
     return { titulo: "Ultimate indisponível", detalhe: e.message };
   }
+  if (e instanceof TalentoInvalidoError) return { titulo: "Talento indisponível", detalhe: semPrefixo(e.message, /^Talento inválido:\s*/) };
+  if (e instanceof DraftInvalidoError) return { titulo: "Escolha inválida no draft", detalhe: semPrefixo(e.message, /^Draft inválido:\s*/) };
+  if (e instanceof CampanhaInvalidaError) return { titulo: "Campanha", detalhe: semPrefixo(e.message, /^Campanha:\s*/) };
+  if (e instanceof FusaoInvalidaError) return { titulo: "Não dá para fundir", detalhe: semPrefixo(e.message, /^Fusão inválida:\s*/) };
+  if (e instanceof SaveInvalidoError) return { titulo: "Não deu para importar", detalhe: e.message };
   console.error(e);
   return { titulo: "Algo deu errado", detalhe: "Tente novamente. Se persistir, recarregue a página." };
 }
@@ -176,6 +202,7 @@ function ficha(p: Personagem): string {
     <p><b>Forte contra:</b> ${lista(VANTAGENS[p.classe] ?? [])}</p>
     <p><b>Fraco contra:</b> ${lista(Object.keys(VANTAGENS).filter(c => VANTAGENS[c].includes(p.classe)))}</p>
     <p><b>Ultimate:</b> ${p.descricaoUltimate}</p>
+    <p><b>Linha:</b> ${p.linha === "tras" ? "retaguarda" : "frente"} · <b>Talentos:</b> ${lista(p.talentos.map(id => talentoPorId(id)?.nome ?? id))}</p>
     <p><b>Equipamentos:</b> ${lista(p.equipamentos.map(e => `${e.nome} (${e.descricao()})`))}</p>
     <p><b>Efeitos:</b> ${lista(efeitos)}</p>
   </div>`;
@@ -204,8 +231,18 @@ function cartao(p: Personagem, naLista = false): string {
       <small>${p.descricaoHabilidade} (custo ${p.custoHabilidade})</small>
       </div>
       ${ficha(p)}
-      ${naLista ? botoesEscolha(p) + gerenciar(p) : ""}
+      ${naLista ? talentos(p) + botoesEscolha(p) + gerenciar(p) : ""}
     </div>`;
+}
+
+// Escolha de talento nos níveis 3, 6 e 9
+function talentos(p: Personagem): string {
+  const pendentes = p.talentosPendentes();
+  if (!pendentes.length) return "";
+  return pendentes.map(n => `<div class="talento-escolha" role="group" aria-label="Talento do nível ${n} de ${esc(p.nome)}">
+    <span>🌟 Talento do nível ${n}:</span>
+    ${opcoesDoNivel(n).map(t => `<button type="button" class="secundario" data-talento="${t.id}" data-id="${p.id}" title="${esc(t.descricao)}">${t.icone} ${esc(t.nome)}<small>${esc(t.descricao)}</small></button>`).join("")}
+  </div>`).join("");
 }
 
 function gerenciar(p: Personagem): string {
@@ -216,6 +253,7 @@ function gerenciar(p: Personagem): string {
       <option value="">${cheio ? `Máx. ${MAX_EQUIPAMENTOS} equipamentos` : "Equipar…"}</option>
       ${livres.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.raridade !== "comum" ? ` [${e.raridade}]` : ""} (${e.descricao()})</option>`).join("")}
     </select>
+    <button type="button" class="secundario" data-linha="${p.id}" title="Posição no modo equipes">${p.linha === "tras" ? "🏹 Retaguarda" : "🛡 Frente"}</button>
     <button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>
   </div>`;
 }
@@ -228,6 +266,9 @@ const papeis: { [modo: string]: [string, string] } = {
   campal: ["Lutador", ""],
   torneio: ["Na chave", ""],
   torre: ["Herói", ""],
+  campanha: ["Herói", ""],
+  draft: ["", ""],
+  desafio: ["", ""],
 };
 
 // Modos em que só o lado A é escolhido
@@ -241,6 +282,7 @@ function idsDoLado(lado: "a" | "b"): string[] {
 
 function botoesEscolha(p: Personagem): string {
   const [papelA, papelB] = papeis[valor("modo")];
+  if (!papelA) return "";
   const botao = (lado: "a" | "b", papel: string) => {
     const ativo = idsDoLado(lado).includes(String(p.id));
     return `<button type="button" class="escolha lado-${lado}" data-lado="${lado}" data-id="${p.id}" aria-pressed="${ativo}"
@@ -260,6 +302,7 @@ function desenharLista(): void {
   desenharEscalacao("a", a);
   desenharEscalacao("b", b);
   desenharSinergias(a, b);
+  if (valor("modo") === "campanha" && !campanha) desenharCampanha();
 }
 
 // Sinergias que a escalação atual ativaria (só no modo equipes)
@@ -321,6 +364,27 @@ function statusHud(p: Personagem): string {
   ).join("")}</ul>`;
 }
 
+const ICONES_ACAO: { [t in TipoAcao]: string } = { atacar: "⚔", habilidade: "✦", defender: "🛡", ultimate: "⚡" };
+const NOMES_ACAO: { [t in TipoAcao]: string } = { atacar: "atacar", habilidade: "usar a habilidade", defender: "defender", ultimate: "soltar a ultimate" };
+
+// Linha (equipes), personalidade da IA e intenção desta rodada
+function marcadores(p: Personagem): string {
+  const b = batalha;
+  if (!b || !p.estaVivo()) return "";
+  const partes: string[] = [];
+  if (b.usaFormacao) partes.push(`<span class="marca" title="${p.linha === "tras" ? "Retaguarda" : "Linha de frente"}">${p.linha === "tras" ? "🏹" : "🛡"}</span>`);
+  if (!b.controlado(p)) {
+    const ia = b.estrategiaDe(p);
+    if (ia.icone) partes.push(`<span class="marca" title="IA ${esc(ia.nome)}">${ia.icone}</span>`);
+    const i = b.intencao(p);
+    if (i) {
+      const alvo = i.tipo === "defender" ? "" : ` em ${i.alvo.nome}`;
+      partes.push(`<span class="intencao" title="Vai ${NOMES_ACAO[i.tipo]}${esc(alvo)}">${ICONES_ACAO[i.tipo]}${i.tipo === "defender" ? "" : ` → ${esc(i.alvo.nome)}`}<span class="visualmente-oculto">: vai ${NOMES_ACAO[i.tipo]}${esc(alvo)}</span></span>`);
+    }
+  }
+  return partes.length ? ` <span class="marcadores">${partes.join("")}</span>` : "";
+}
+
 // Barras de vida no topo do palco, no estilo jogo de luta: lado A à esquerda, lado B espelhado
 function desenharHud(): void {
   const vez = batalha?.vezDoJogador() ?? null;
@@ -329,7 +393,7 @@ function desenharHud(): void {
     const critico = p.estaVivo() && pct <= 30 ? " critico" : "";
     const pronta = p.ultimatePronta ? " pronta" : "";
     return `<div class="hud-lutador${p.estaVivo() ? "" : " fora"}${critico}${p === vez ? " da-vez" : ""}">
-      <div class="hud-nome"><span>${esc(p.nome)} <small>Nv ${p.nivel}</small></span><span class="hud-numero">${p.vida}/${p.vidaMaxima}</span></div>
+      <div class="hud-nome"><span>${esc(p.nome)} <small>Nv ${p.nivel}</small>${marcadores(p)}</span><span class="hud-numero">${p.vida}/${p.vidaMaxima}</span></div>
       <div class="hud-vida" role="progressbar" aria-label="Vida de ${esc(p.nome)}" aria-valuemin="0" aria-valuemax="${p.vidaMaxima}" aria-valuenow="${p.vida}"><div style="width:${pct}%"></div></div>
       <div class="hud-energia" title="Energia ${p.energia}/100"><div style="width:${p.energia}%"></div></div>
       <div class="hud-carga${pronta}" title="${p.ultimateUsada ? "Ultimate já usada" : `Ultimate ${p.carga}/100`}"><div style="width:${p.ultimateUsada ? 0 : p.carga}%"></div></div>
@@ -374,6 +438,7 @@ function atualizarControles(): void {
   (elemento("fim") as HTMLButtonElement).disabled = parado || esperando;
   (elemento("auto") as HTMLButtonElement).disabled = parado;
   (elemento("replay") as HTMLButtonElement).disabled = !batalha || gravacoes.length === 0;
+  (elemento("compartilhar") as HTMLButtonElement).disabled = !batalha || !lutaAtual;
   atualizarComando();
 }
 
@@ -384,14 +449,18 @@ function atualizarComando(): void {
   const p = batalha?.vezDoJogador() ?? null;
   if (!batalha || !p) { painel.hidden = true; return; }
   painel.hidden = false;
-  elemento("comando-nome").textContent = `${p.nome} (${p.classe})`;
+  const doisJogadores = ladoBAtual.some(q => batalha!.controlado(q));
+  const jogador = doisJogadores ? (batalha.indiceLado(p) === 0 ? "Jogador 1 · " : "Jogador 2 · ") : "";
+  elemento("comando-nome").textContent = `${jogador}${p.nome} (${p.classe})`;
+  painel.dataset.jogador = doisJogadores ? String(batalha.indiceLado(p) + 1) : "";
   const inimigos = batalha.inimigosVivosDe(p);
   const aliados = batalha.aliadosDe(p);
+  const poder = batalha.arena.poder;
   const select = elemento("comando-alvo") as HTMLSelectElement;
   const anterior = select.value;
   const opcao = (q: Personagem, grupo: string) => `<option value="${grupo}:${q.id}">${esc(q.nome)} (${q.classe}, ${q.vida}/${q.vidaMaxima})</option>`;
   select.innerHTML = `<optgroup label="Inimigos">${inimigos.map(q => opcao(q, "i")).join("")}</optgroup>` +
-    (p.habilidadeEmAliado ? `<optgroup label="Aliados (para a habilidade)">${aliados.map(q => opcao(q, "a")).join("")}</optgroup>` : "");
+    (p.habilidadeEmAliado || poder?.alvo === "aliado" ? `<optgroup label="Aliados (${p.habilidadeEmAliado ? "para a habilidade" : "para o poder da arena"})">${aliados.map(q => opcao(q, "a")).join("")}</optgroup>` : "");
   if ([...select.options].some(o => o.value === anterior)) select.value = anterior;
   const hab = elemento("cmd-habilidade") as HTMLButtonElement;
   hab.disabled = !p.podeUsarHabilidade();
@@ -399,6 +468,14 @@ function atualizarComando(): void {
   const ult = elemento("cmd-ultimate") as HTMLButtonElement;
   ult.disabled = !p.ultimatePronta;
   ult.textContent = p.ultimateUsada ? "⚡ Ultimate usada" : p.ultimatePronta ? "⚡ Ultimate!" : `⚡ Ultimate ${p.carga}%`;
+  const btPoder = elemento("cmd-arena") as HTMLButtonElement;
+  btPoder.hidden = !poder;
+  if (poder) {
+    const falta = batalha.rodadasParaPoderArena();
+    btPoder.disabled = !batalha.poderArenaPronto();
+    btPoder.textContent = `${poder.icone} ${poder.nome}${falta > 0 ? ` (${falta})` : ""}`;
+    btPoder.title = `${poder.descricao} Não gasta o turno. Alvo: um ${poder.alvo}. Recarga: ${poder.recarga} rodadas.`;
+  }
   elemento("comando-dica").textContent = p.habilidadeEmAliado
     ? "Atacar e Ultimate miram um inimigo; a habilidade age em um aliado."
     : "Escolha o alvo e a ação.";
@@ -419,15 +496,63 @@ function decisaoDoJogador(tipo: TipoAcao): Decisao | null {
   return alvo ? { tipo, alvo } : null;
 }
 
-elemento("comando").addEventListener("click", evento => {
-  const botao = (evento.target as HTMLElement).closest<HTMLButtonElement>("button[data-comando]");
+function comandar(tipo: TipoAcao): void {
   const b = batalha;
-  if (!botao || !b) return;
-  const decisao = decisaoDoJogador(botao.dataset.comando as TipoAcao);
+  if (!b || !b.vezDoJogador()) return;
+  const decisao = decisaoDoJogador(tipo);
   if (!decisao) return;
   tocarSom("clique");
   jogarEAnimar(() => b.proximaRodada(decisao), true);
+}
+
+// Poder da arena: o alvo vem do seletor (inimigo ou aliado, conforme o poder)
+function usarPoderDaArena(): void {
+  const b = batalha;
+  const p = b?.vezDoJogador();
+  const poder = b?.arena.poder;
+  if (!b || !p || !poder) return;
+  const [grupo, id] = (valor("comando-alvo") || "").split(":");
+  const validos = poder.alvo === "aliado" ? b.aliadosDe(p) : b.inimigosVivosDe(p);
+  const escolhido = validos.find(q => String(q.id) === id && grupo === (poder.alvo === "aliado" ? "a" : "i")) ?? validos[0];
+  if (!escolhido) return;
+  tocarSom("clique");
+  jogarEAnimar(() => b.usarPoderArena(escolhido), false);
+}
+
+elemento("comando").addEventListener("click", evento => {
+  const botao = (evento.target as HTMLElement).closest<HTMLButtonElement>("button[data-comando]");
+  if (botao) { comandar(botao.dataset.comando as TipoAcao); return; }
+  if ((evento.target as HTMLElement).closest("#cmd-arena")) usarPoderDaArena();
 });
+
+// Atalhos de teclado para o modo controlado
+document.addEventListener("keydown", evento => {
+  if (elemento("comando").hidden || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+  const alvo = evento.target;
+  if (alvo instanceof HTMLElement && alvo.matches("input, textarea, select") && alvo.id !== "comando-alvo") return;
+  const tecla = evento.key.toLowerCase();
+  const acoes: { [t: string]: TipoAcao } = { a: "atacar", h: "habilidade", d: "defender", u: "ultimate" };
+  if (acoes[tecla]) {
+    evento.preventDefault();
+    const botao = elemento("comando").querySelector<HTMLButtonElement>(`button[data-comando="${acoes[tecla]}"]`);
+    if (botao && !botao.disabled) comandar(acoes[tecla]);
+  } else if (tecla === "p") {
+    evento.preventDefault();
+    if (!(elemento("cmd-arena") as HTMLButtonElement).disabled) usarPoderDaArena();
+  } else if (/^[1-9]$/.test(tecla)) {
+    const select = elemento("comando-alvo") as HTMLSelectElement;
+    const i = Number(tecla) - 1;
+    if (i < select.options.length) {
+      evento.preventDefault();
+      select.selectedIndex = i;
+      anunciarAoLeitor(`Alvo: ${select.options[i].text}`);
+    }
+  }
+});
+
+function anunciarAoLeitor(texto: string): void {
+  elemento("resultado").textContent = texto;
+}
 
 // ---------- Fluxo da batalha ----------
 
@@ -443,6 +568,13 @@ function criarBatalha(modo: string, ladoA: Personagem[], ladoB: Personagem[]): B
   return new Sobrevivencia(ladoA[0], ladoB);
 }
 
+// Tudo o que define uma luta; a mesma configuração (com a mesma semente) repete a luta
+type ConfigLuta = {
+  modo: string; ladoA: Personagem[]; ladoB: Personagem[]; originais: Map<Personagem, Personagem>;
+  ia: string; arena: string; controlarA: boolean; controlarB: boolean; personalidades: boolean;
+  semente: number; contexto: Contexto; regra?: Regra; decisoes?: DecisaoGravada[];
+};
+
 function iniciarBatalha(): void {
   limparErro();
   try {
@@ -452,24 +584,66 @@ function iniciarBatalha(): void {
     const copias = new Map<Personagem, Personagem>();
     const copia = (p: Personagem) => copias.get(p) ?? copias.set(p, p.clonar()).get(p)!;
     const ladoA = jogo.buscarVarios(valor("lado-a")).map(copia);
-    const ladoB = modo === "torre" ? gerarAndares() : umLado(modo) ? [] : jogo.buscarVarios(valor("lado-b")).map(copia);
-    const nova = criarBatalha(modo, ladoA, ladoB);
-    nova.estrategia = ESTRATEGIAS[valor("ia")]();
-    const arena = arenaPorChave(valor("arena-escolha"));
+    const ladoB = umLado(modo) ? [] : jogo.buscarVarios(valor("lado-b")).map(copia);
+    comecarLuta({
+      modo, ladoA, ladoB, originais: new Map([...copias].map(([original, c]) => [c, original])),
+      ia: valor("ia"), arena: valor("arena-escolha"),
+      controlarA: (elemento("controlar") as HTMLInputElement).checked,
+      controlarB: (elemento("dois-jogadores") as HTMLInputElement).checked && !umLado(modo),
+      personalidades: (elemento("personalidades") as HTMLInputElement).checked,
+      semente: novaSemente(), contexto: "normal",
+    });
+  } catch (e) {
+    mostrarErro(e);
+  }
+}
+
+// Monta e mostra a luta. Lança erro (sem mudar nada) se a batalha for inválida.
+function comecarLuta(cfg: ConfigLuta): void {
+  const { modo, ladoA } = cfg;
+  const fichaA = ladoA.map(fichaDe), fichaB = cfg.ladoB.map(fichaDe);
+  semear(cfg.semente);
+  let ladoB: Personagem[];
+  let nova: Batalha;
+  try {
+    ladoB = modo === "torre" ? gerarAndares() : cfg.ladoB;
+    nova = criarBatalha(modo, ladoA, ladoB);
+  } catch (e) {
+    semear(null);
+    throw e;
+  }
+  {
+    nova.estrategia = ESTRATEGIAS[cfg.ia]();
+    const arena = arenaPorChave(cfg.arena);
     nova.arena = arena;
+    // Personalidades: cada lutador da IA ganha uma estratégia sorteada
+    if (cfg.personalidades) {
+      const daIA = modo === "campal" || modo === "torneio" ? ladoA.slice(cfg.controlarA ? 1 : 0) : ladoB;
+      daIA.forEach(p => nova.definirEstrategia(p, ESTRATEGIAS[sortear(PERSONALIDADES)]()));
+    }
+    cfg.regra?.aplicar([...ladoA, ...ladoB]);
+    if (cfg.contexto === "campanha" && campanha) campanha.prepararLuta(ladoA[0]);
 
     // Quem o jogador controla: o lado A todo; na campal e no torneio, só o primeiro escolhido
-    const controlar = (elemento("controlar") as HTMLInputElement).checked;
+    const controlar = cfg.controlarA;
     if (controlar) {
       (modo === "campal" || modo === "torneio" ? ladoA.slice(0, 1) : ladoA).forEach(p => nova.controlar(p));
     }
+    if (cfg.controlarB) ladoB.forEach(p => nova.controlar(p));
 
+    contexto = cfg.contexto;
+    iaAtual = cfg.ia;
+    filaDoLink = [...(cfg.decisoes ?? [])];
+    lutaAtual = cfg.contexto === "campanha" ? null : {
+      v: 1, modo, semente: cfg.semente, ia: cfg.ia, arena: cfg.arena, pers: cfg.personalidades, regra: cfg.regra?.id,
+      ctrlA: cfg.controlarA, ctrlB: cfg.controlarB, a: fichaA, b: modo === "torre" ? [] : fichaB, dec: [],
+    };
     finalizarCena();
     replayAtual++;
     pararAuto();
     batalha = nova;
     modoAtual = modo;
-    originais = new Map([...copias].map(([original, c]) => [c, original]));
+    originais = cfg.originais;
     ladoAAtual = ladoA;
     ladoBAtual = ladoB;
     // Na campal e no torneio todos ficam no mesmo "lado A": divide a tela ao meio
@@ -485,8 +659,10 @@ function iniciarBatalha(): void {
     montarCena(elemento("palco"), cenaA, cenaB, arena.chave);
     elemento("arena").hidden = false;
     elemento("estatisticas").hidden = true;
-    elemento("titulo-arena").textContent = `Arena: ${nova.nome} · ${arena.nome} · IA ${nova.estrategia.nome.toLowerCase()}${controlar ? " · você no comando" : ""}`;
-    elemento("info-arena").textContent = `${arena.nome}: ${arena.descricao}` +
+    const rotulo = { normal: "", campanha: " · Campanha", draft: " · Draft", desafio: " · Desafio diário", link: " · Replay de link" }[cfg.contexto];
+    elemento("titulo-arena").textContent = `Arena: ${nova.nome}${rotulo} · ${arena.nome} · IA ${cfg.personalidades ? "com personalidades" : nova.estrategia.nome.toLowerCase()}${cfg.controlarB ? " · 2 jogadores" : controlar ? " · você no comando" : ""}`;
+    elemento("info-arena").textContent = (cfg.regra ? `${cfg.regra.icone} Regra do dia: ${cfg.regra.descricao} ` : "") + `${arena.nome}: ${arena.descricao}` +
+      (arena.poder ? ` Poder (${arena.poder.icone} ${arena.poder.nome}): ${arena.poder.descricao}` : "") +
       (nova instanceof BatalhaEquipes && (nova.sinergias[0].length || nova.sinergias[1].length)
         ? ` Sinergias ativas: ${[...nova.sinergias[0], ...nova.sinergias[1]].map(s => s.nome).join(", ")}.` : "");
     elemento("resultado").textContent = "";
@@ -496,8 +672,13 @@ function iniciarBatalha(): void {
     atualizarControles();
     desenharLista();
     elemento("arena").scrollIntoView({ behavior: movimentoReduzido() ? "auto" : "smooth", block: "start" });
-  } catch (e) {
-    mostrarErro(e);
+    if (cfg.contexto === "link") {
+      // A luta do link anda sozinha, refazendo as decisões gravadas
+      automatico = true;
+      elemento("auto").setAttribute("aria-pressed", "true");
+      elemento("auto").textContent = "⏸ Pausar";
+      continuarAuto();
+    }
   }
 }
 
@@ -565,7 +746,19 @@ function continuarAuto(): void {
   if (!automatico) return;
   const b = batalha;
   if (!b || b.terminou()) { pararAuto(); return; }
-  if (b.vezDoJogador()) return; // espera o comando; volta a andar depois
+  if (b.vezDoJogador()) {
+    // Luta aberta por link: refaz a próxima decisão gravada do jogador
+    const proxima = contexto === "link" ? filaDoLink.shift() : undefined;
+    if (!proxima) { if (contexto === "link") pararAuto(); return; } // espera o comando; volta a andar depois
+    const alvo = participantes.find(q => q.id === proxima.alvo) ?? b.vezDoJogador()!;
+    timerAuto = window.setTimeout(() => {
+      timerAuto = null;
+      if (!automatico || batalha !== b) return;
+      if (proxima.tipo === "arena") jogarEAnimar(() => b.usarPoderArena(alvo), false);
+      else jogarEAnimar(() => b.proximaRodada({ tipo: proxima.tipo as TipoAcao, alvo }), true);
+    }, 350 / velocidade);
+    return;
+  }
   timerAuto = window.setTimeout(() => {
     timerAuto = null;
     if (automatico && batalha === b && !b.terminou() && !b.vezDoJogador()) jogarEAnimar(() => b.proximaRodada(), true);
@@ -619,6 +812,15 @@ function encerrarBatalha(): void {
   const vencedores = b.vencedores();
   const venceuA = vencedores.length > 0 && vencedores.every(p => ladoAAtual.includes(p));
   const linhas: string[] = [];
+  if (lutaAtual) lutaAtual.dec = b.decisoesGravadas;
+
+  // Luta aberta por link: só assiste, sem recompensas
+  if (contexto === "link") {
+    elemento("recompensas").innerHTML = `<p>Replay de um link: sem recompensas.</p>`;
+    tocarSom(venceuA ? "vitoria" : "derrota");
+    desenharEstatisticas();
+    return;
+  }
 
   // XP para cada personagem cadastrado que lutou
   for (const p of participantes) {
@@ -640,18 +842,54 @@ function encerrarBatalha(): void {
     progresso.melhorAndar = Math.max(progresso.melhorAndar, andares);
     linhas.unshift(`Torre: venceu ${andares} de ${ANDARES_DA_TORRE} andares (recorde: ${progresso.melhorAndar}).`);
   }
+  // Bestiário: quem o lado A enfrentou (na campal e no torneio, todos os outros)
+  const oponentes = umLado(modoAtual) && modoAtual !== "torre" && modoAtual !== "campanha"
+    ? ladoAAtual.slice(1)
+    : (modoAtual === "torre" && b instanceof Sobrevivencia ? ladoBAtual.slice(0, b.derrotados + 1) : ladoBAtual);
+  registrarNoBestiario(progresso.bestiario, oponentes, venceuA, b.empatou());
+
+  // Campanha: a vida que sobrou segue para o próximo nó
+  let campanhaVencida = false;
+  if (contexto === "campanha" && campanha) {
+    const msgs = campanha.concluirCombate(ladoAAtual[0], venceuA);
+    diarioCampanha.push(...msgs);
+    linhas.unshift(...msgs.map(esc));
+    if (campanha.venceu) {
+      campanhaVencida = true;
+      progresso.campanhasVencidas++;
+      moedas += 80;
+      linhas.unshift("🗺 Jornada completa! +80 moedas de bônus.");
+    }
+    desenharCampanha();
+  }
+
+  // Desafio diário: guarda a melhor pontuação do dia
+  let desafioVencido = false;
+  if (contexto === "desafio" && desafioAtual) {
+    const dano = ladoAAtual.reduce((s, p) => s + p.estatisticas.danoCausado, 0);
+    const pontos = pontuarDesafio(venceuA, b.rodada, dano);
+    const recorde = progresso.desafios[desafioAtual.data] ?? 0;
+    progresso.desafios[desafioAtual.data] = Math.max(recorde, pontos);
+    desafioVencido = venceuA;
+    linhas.unshift(`📅 Desafio de ${desafioAtual.data}: ${pontos} pontos${pontos > recorde ? " (novo recorde do dia!)" : ` (recorde: ${recorde})`}.`);
+    desenharDesafio();
+  }
+
   const campeao = b instanceof Torneio ? b.campeao : null;
   if (campeao) { moedas += 20; linhas.unshift(`🏆 ${esc(campeao.nome)} venceu o torneio!`); }
   progresso.carteira.ganhar(moedas);
   linhas.unshift(`🪙 +${moedas} moedas`);
-  elemento("recompensas").innerHTML = `<ul>${linhas.map(l => `<li>${l}</li>`).join("")}</ul>`;
+  elemento("recompensas").innerHTML = `<ul>${linhas.map(l => `<li>${l}</li>`).join("")}</ul>` +
+    (contexto === "campanha" ? `<p><a href="#painel-campanha" class="botao-link">🗺 Voltar ao mapa da jornada</a></p>` : "");
 
   tocarSom(b.empatou() ? "derrota" : venceuA ? "vitoria" : "derrota");
   desenharEstatisticas();
   checarConquistas({
     modo: modoAtual, ladoA: ladoAAtual, ladoB: ladoBAtual, vencedores,
     controlada: ladoAAtual.some(p => b.controlado(p)), andaresVencidos: andares, campeao,
+    ia: iaAtual, campanhaVencida, desafioVencido, hotseat: ladoBAtual.some(p => b.controlado(p)),
   });
+  desenharBestiario();
   guardar();
   desenharLista();
   desenharLoja();
@@ -663,6 +901,8 @@ function checarConquistas(parcial: Partial<ResumoBatalha>): void {
     modo: "", ladoA: [], ladoB: [], vencedores: [], controlada: false, andaresVencidos: 0, campeao: null,
     maiorNivel: Math.max(0, ...jogo.personagens.map(p => p.nivel)),
     itensEpicos: progresso.carteira.itens.filter(n => equipamentoPorNome(n)?.raridade === "épico").length,
+    itensLendarios: progresso.carteira.itens.filter(n => equipamentoPorNome(n)?.raridade === "lendário").length,
+    talentos: Math.max(0, ...jogo.personagens.map(p => p.talentos.length)),
     ...parcial,
   };
   const novas = novasConquistas(resumo, progresso.conquistas);
@@ -741,6 +981,7 @@ elemento("loja").addEventListener("click", evento => {
     mostrarErro(e);
   }
   desenharLoja();
+  desenharFusao();
   desenharLista();
   atualizarMoedas();
 });
@@ -761,7 +1002,8 @@ elemento("simular").addEventListener("click", () => {
   // deixa o navegador desenhar o "Simulando…" antes de travar com as contas
   setTimeout(() => {
     const inicio = performance.now();
-    const { ranking } = simularBalanceamento(100);
+    const { ranking, matriz } = simularBalanceamento(100);
+    desenharMatriz(matriz);
     const ms = Math.round(performance.now() - inicio);
     const total = ranking.reduce((s, r) => s + r.lutas, 0) / 2;
     elemento("simulacao").innerHTML = `<p class="ajuda">${total} duelos em ${ms} ms. 50% é o equilíbrio.</p>
@@ -784,6 +1026,350 @@ function desenharVantagens(): void {
     sinergiasDe(Jogo.TIPOS).map(s => `<li>✦ <b>${s.nome}</b> (${s.classes.join(" + ")}): ${s.descricao}</li>`).join("");
 }
 
+
+// ---------- Campanha (roguelite) ----------
+
+let visitados = new Set<number>();
+let descansou = false;
+
+function heroiEscolhido(): Personagem | null {
+  const id = idsDoLado("a")[0];
+  return jogo.personagens.find(p => String(p.id) === id) ?? null;
+}
+
+function desenharCampanha(): void {
+  const alvo = elemento("painel-campanha");
+  const c = campanha;
+  if (!c) {
+    const h = heroiEscolhido();
+    alvo.innerHTML = `<h3 class="subtitulo">Campanha</h3>
+      <p class="ajuda">Escolha um herói (botão <b>Herói</b> no cartão) e atravesse ${CAMADAS} regiões até o chefe. A vida não volta entre as lutas; relíquias e ouro valem só nesta jornada. Se o herói cair, a jornada acaba (o herói cadastrado não é perdido). Jornadas completas: ${progresso.campanhasVencidas}.</p>
+      <button type="button" class="primario largo" data-camp="comecar" ${h ? "" : "disabled"}>${h ? `Começar a jornada com ${esc(h.nome)}` : "Escolha um herói primeiro"}</button>`;
+    return;
+  }
+  const opcoes = c.opcoes();
+  const pct = Math.round((c.vida / c.vidaMaxima) * 100);
+  const camadas: string[] = [];
+  for (let k = 0; k < CAMADAS; k++) {
+    const nos = c.mapa.filter(n => n.camada === k).map(n => {
+      const pode = opcoes.includes(n);
+      const estado = c.atual === n ? " atual" : visitados.has(n.id) ? " visitado" : "";
+      return `<button type="button" class="no-mapa${estado}" data-no="${n.id}" ${pode ? "" : "disabled"} title="${n.tipo}${pode ? " (clique para ir)" : ""}" aria-label="${n.tipo}, região ${k + 1}${estado ? `, ${estado.trim()}` : ""}">${ICONES_NO[n.tipo]}</button>`;
+    }).join("");
+    camadas.push(`<li class="camada"><span class="visualmente-oculto">Região ${k + 1}</span>${nos}</li>`);
+  }
+  let acao = "";
+  if (c.terminou) {
+    acao = `<p class="resultado-campanha ${c.venceu ? "vitoria" : "derrota"}">${c.venceu ? "🏆 Jornada completa!" : "💀 A jornada terminou."} ${c.lutasVencidas} luta(s) vencida(s).</p>
+      <button type="button" class="primario" data-camp="nova">Nova jornada</button>`;
+  } else if (c.emCombate) {
+    const inimigo = c.atual!.tipo === "chefe" ? "o chefe" : c.atual!.tipo === "elite" ? "uma elite" : "um inimigo";
+    acao = `<p>Você encontrou ${inimigo}!</p><button type="button" class="primario" data-camp="lutar">⚔ Lutar</button>`;
+  } else if (c.eventoAtual) {
+    const ev = c.eventoAtual;
+    acao = `<p><b>${esc(ev.titulo)}</b>: ${esc(ev.texto)}</p>` + ev.opcoes.map((o, i) => `<button type="button" class="secundario" data-evento="${i}">${esc(o.rotulo)}</button>`).join(" ");
+  } else if (c.lojaAtual) {
+    acao = `<p><b>Mercador de relíquias</b> (ouro: ${c.ouro})</p><div class="loja">` + c.lojaAtual.map(r =>
+      `<div class="item"><div><strong>${r.icone} ${esc(r.nome)}</strong></div><small>${esc(r.descricao)}</small>
+        <button type="button" class="primario" data-reliquia="${r.id}" ${c.ouro < r.preco ? "disabled" : ""}>Comprar · ${r.preco} de ouro</button></div>`).join("") +
+      `</div><button type="button" class="secundario" data-camp="sair-loja">Seguir viagem</button>`;
+  } else if (c.atual?.tipo === "descanso" && !descansou) {
+    acao = `<p>Uma fogueira acolhedora.</p><button type="button" class="primario" data-camp="descansar">🔥 Descansar (+40% de vida)</button>`;
+  } else {
+    acao = `<p class="ajuda">Escolha o próximo destino no mapa (os ícones claros).</p>`;
+  }
+  alvo.innerHTML = `<h3 class="subtitulo">Campanha de ${esc(c.heroi.nome)}</h3>
+    <div class="status-campanha">
+      <div class="barra" role="progressbar" aria-label="Vida na jornada" aria-valuemin="0" aria-valuemax="${c.vidaMaxima}" aria-valuenow="${c.vida}"><div style="width:${pct}%"></div></div>
+      <span>❤ ${c.vida}/${c.vidaMaxima}</span><span>🪙 ${c.ouro} de ouro</span>
+      <span>${c.reliquias.length ? c.reliquias.map(r => `<span class="chip" title="${esc(r.descricao)}">${r.icone} ${esc(r.nome)}</span>`).join(" ") : "Sem relíquias"}</span>
+    </div>
+    <ol class="mapa-campanha" aria-label="Mapa da jornada">${camadas.join("")}</ol>
+    <p class="ajuda legenda-mapa">⚔ combate · 💀 elite (relíquia) · ❓ evento · 🛒 loja · 🔥 descanso · 👑 chefe</p>
+    <div class="acao-campanha" aria-live="polite">${acao}</div>
+    ${diarioCampanha.length ? `<ul class="diario">${diarioCampanha.slice(-4).map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+    ${c.terminou ? "" : `<button type="button" class="link-perigo" data-camp="desistir">Desistir da jornada</button>`}`;
+}
+
+function lutarNaCampanha(): void {
+  const c = campanha;
+  if (!c) return;
+  const heroi = c.heroi.clonar();
+  const original = jogo.personagens.find(p => p.id === c.heroi.id);
+  comecarLuta({
+    modo: "duelo", ladoA: [heroi], ladoB: c.inimigos(), originais: new Map(original ? [[heroi, original]] : []),
+    ia: valor("ia"), arena: valor("arena-escolha"), controlarA: (elemento("controlar") as HTMLInputElement).checked,
+    controlarB: false, personalidades: (elemento("personalidades") as HTMLInputElement).checked,
+    semente: novaSemente(), contexto: "campanha",
+  });
+}
+
+elemento("painel-campanha").addEventListener("click", evento => {
+  const alvo = evento.target as HTMLElement;
+  const botao = alvo.closest<HTMLButtonElement>("button");
+  if (!botao || botao.disabled) return;
+  try {
+    const acao = botao.dataset.camp;
+    if (acao === "comecar" || acao === "nova") {
+      const h = heroiEscolhido();
+      if (!h) { mostrarToast("Escolha um herói", "Use o botão Herói no cartão de um personagem."); return; }
+      campanha = new Campanha(h.clonar());
+      visitados = new Set();
+      diarioCampanha = [`${h.nome} parte em jornada.`];
+    } else if (acao === "lutar") {
+      lutarNaCampanha();
+    } else if (acao === "descansar" && campanha) {
+      diarioCampanha.push(campanha.descansar());
+      descansou = true;
+    } else if (acao === "sair-loja") {
+      campanha?.sairDaLoja();
+    } else if (acao === "desistir") {
+      if (botao.dataset.confirmar !== "1") {
+        botao.dataset.confirmar = "1";
+        botao.textContent = "Clique de novo para desistir";
+        return;
+      }
+      campanha = null;
+    } else if (botao.dataset.no && campanha) {
+      const no = campanha.entrar(Number(botao.dataset.no));
+      visitados.add(no.id);
+      descansou = false;
+      tocarSom("clique");
+    } else if (botao.dataset.evento && campanha) {
+      diarioCampanha.push(campanha.resolverEvento(Number(botao.dataset.evento)));
+    } else if (botao.dataset.reliquia && campanha) {
+      const r = campanha.comprarReliquia(botao.dataset.reliquia);
+      diarioCampanha.push(`Você comprou ${r.icone} ${r.nome}.`);
+      tocarSom("cura");
+    }
+  } catch (e) {
+    mostrarErro(e);
+  }
+  desenharCampanha();
+});
+
+// ---------- Draft ----------
+
+const NIVEL_GERADO = 3;
+
+// Lutadores criados na hora (draft e desafio): IDs negativos não colidem com o cadastro
+function gerarLutadores(tipos: string[], base: number, sufixo: string): Personagem[] {
+  return tipos.map((t, i) => {
+    const p = criarPersonagem(t, base - i, `${t} ${sufixo}`);
+    p.definirProgresso(NIVEL_GERADO, 0);
+    return p;
+  });
+}
+
+function draftHumano(lado: 0 | 1): boolean {
+  return lado === 0 || (elemento("dois-jogadores") as HTMLInputElement).checked;
+}
+
+// A IA escolhe sozinha enquanto for a vez dela
+function avancarDraft(): void {
+  while (draft && !draft.terminou && !draftHumano(draft.etapa!.lado)) draft.escolher(draft.sugestao());
+}
+
+function desenharDraft(): void {
+  const alvo = elemento("painel-draft");
+  const d = draft;
+  if (!d) {
+    alvo.innerHTML = `<h3 class="subtitulo">Draft</h3>
+      <p class="ajuda">Cada lado bane uma classe e depois escolhe três, alternando (A, B, B, A, A, B). Uma classe banida ou escolhida não volta. Todos lutam no nível ${NIVEL_GERADO}, no modo equipes. Marque "2 jogadores" para o lado B também escolher.</p>
+      <button type="button" class="primario largo" data-draft="comecar">Começar draft</button>`;
+    return;
+  }
+  const lista = (rotulo: string, itens: string[]) => `<p><b>${rotulo}:</b> ${itens.length ? itens.map(c => `<span class="chip">${c}</span>`).join(" ") : "—"}</p>`;
+  const etapa = d.etapa;
+  const vez = etapa ? `${etapa.lado === 0 ? "Lado A" : "Lado B"} ${etapa.tipo === "ban" ? "bane" : "escolhe"}` : "Draft completo!";
+  const botoes = etapa ? d.disponiveis().map(c => `<button type="button" class="${etapa.tipo === "ban" ? "secundario" : "primario"}" data-classe="${c}" title="Forte contra ${(VANTAGENS[c] ?? []).join(", ")}">${etapa.tipo === "ban" ? "🚫 " : ""}${c}</button>`).join("") : "";
+  alvo.innerHTML = `<h3 class="subtitulo">Draft</h3>
+    <div class="draft-lados">
+      <div class="canto-a">${lista("Equipe A", d.picks[0])}${lista("Banidas por A", d.bans[0])}</div>
+      <div class="canto-b">${lista("Equipe B", d.picks[1])}${lista("Banidas por B", d.bans[1])}</div>
+    </div>
+    <p class="vez-draft" aria-live="polite"><b>${vez}</b></p>
+    <div class="classes-draft">${botoes}</div>
+    ${d.terminou ? `<button type="button" class="primario largo" data-draft="lutar">⚔ Lutar!</button>` : ""}
+    <button type="button" class="link-perigo" data-draft="cancelar">Recomeçar draft</button>`;
+}
+
+elemento("painel-draft").addEventListener("click", evento => {
+  const botao = (evento.target as HTMLElement).closest<HTMLButtonElement>("button");
+  if (!botao) return;
+  try {
+    if (botao.dataset.draft === "comecar" || botao.dataset.draft === "cancelar") {
+      draft = botao.dataset.draft === "comecar" ? new Draft() : null;
+    } else if (botao.dataset.classe && draft) {
+      draft.escolher(botao.dataset.classe);
+      tocarSom("clique");
+      avancarDraft();
+    } else if (botao.dataset.draft === "lutar" && draft) {
+      const [a, b] = draft.picks;
+      comecarLuta({
+        modo: "equipes", ladoA: gerarLutadores(a, -100, "(A)"), ladoB: gerarLutadores(b, -110, "(B)"), originais: new Map(),
+        ia: valor("ia"), arena: valor("arena-escolha"), controlarA: (elemento("controlar") as HTMLInputElement).checked,
+        controlarB: (elemento("dois-jogadores") as HTMLInputElement).checked,
+        personalidades: (elemento("personalidades") as HTMLInputElement).checked, semente: novaSemente(), contexto: "draft",
+      });
+      draft = null;
+    }
+  } catch (e) {
+    mostrarErro(e);
+  }
+  desenharDraft();
+});
+
+// ---------- Desafio diário ----------
+
+function desenharDesafio(): void {
+  const d = desafioAtual = gerarDesafio(hoje());
+  const recorde = progresso.desafios[d.data];
+  const anteriores = Object.entries(progresso.desafios).filter(([data]) => data !== d.data).sort().reverse().slice(0, 5);
+  const equipe = (tipos: string[]) => tipos.map(t => `<span class="chip">${t}</span>`).join(" ");
+  elemento("painel-desafio").innerHTML = `<h3 class="subtitulo">Desafio de ${d.data}</h3>
+    <p class="regra-dia"><span aria-hidden="true">${d.regra.icone}</span> <b>${esc(d.regra.nome)}</b>: ${esc(d.regra.descricao)}</p>
+    <p><b>Sua equipe:</b> ${equipe(d.ladoA)}</p>
+    <p><b>Inimigos:</b> ${equipe(d.ladoB)} · IA difícil · ${arenaPorChave(d.arena).nome} · nível ${d.nivel}</p>
+    <p class="ajuda">Todo mundo recebe o mesmo desafio hoje, com a mesma sorte. Vitória vale 1000 pontos menos 10 por rodada. Você controla sua equipe.</p>
+    <p>${recorde !== undefined ? `Seu recorde hoje: <b>${recorde}</b> pontos.` : "Você ainda não jogou hoje."}</p>
+    <button type="button" class="primario largo" data-desafio="jogar">📅 Aceitar o desafio</button>
+    ${anteriores.length ? `<details><summary>Dias anteriores</summary><ul>${anteriores.map(([data, pts]) => `<li>${data}: ${pts} pontos</li>`).join("")}</ul></details>` : ""}`;
+}
+
+elemento("painel-desafio").addEventListener("click", evento => {
+  const botao = (evento.target as HTMLElement).closest<HTMLButtonElement>("button[data-desafio]");
+  if (!botao) return;
+  const d = gerarDesafio(hoje());
+  try {
+    comecarLuta({
+      modo: "equipes", ladoA: gerarLutadores(d.ladoA, -200, "(você)"), ladoB: gerarLutadores(d.ladoB, -210, "(rival)"), originais: new Map(),
+      ia: "dificil", arena: d.arena, controlarA: true, controlarB: false, personalidades: false,
+      semente: d.semente, contexto: "desafio", regra: d.regra,
+    });
+  } catch (e) {
+    mostrarErro(e);
+  }
+});
+
+// ---------- Forja, bestiário e combos ----------
+
+function desenharFusao(): void {
+  const itens = progresso.carteira.itens.map(n => equipamentoPorNome(n)).filter(i => i && (i.raridade === "raro" || i.raridade === "épico"));
+  const lendarios = progresso.carteira.itens.map(n => equipamentoPorNome(n)).filter(i => i?.raridade === "lendário");
+  elemento("fusao").innerHTML = (itens.length
+    ? `<fieldset><legend class="visualmente-oculto">Itens para fundir</legend>${itens.map(i =>
+        `<label class="checar"><input type="checkbox" name="fundir" value="${esc(i!.nome)}"> ${esc(i!.nome)} <span class="chip">${i!.raridade}</span></label>`).join("")}</fieldset>
+       <button type="button" class="primario" id="fundir">🔨 Fundir selecionados</button>`
+    : `<p class="ajuda">Compre itens raros ou épicos para poder fundir.</p>`) +
+    (lendarios.length ? `<p><b>Lendários:</b> ${lendarios.map(i => `<span class="chip raridade-lendario" title="${esc(i!.descricao())}">✨ ${esc(i!.nome)}</span>`).join(" ")}</p>` : "");
+}
+
+elemento("fusao").addEventListener("click", evento => {
+  if (!(evento.target as HTMLElement).closest("#fundir")) return;
+  const nomes = [...elemento("fusao").querySelectorAll<HTMLInputElement>("input[name=fundir]:checked")].map(i => i.value);
+  try {
+    const novo = progresso.carteira.fundir(nomes);
+    // os itens fundidos saem de quem os usava
+    jogo.personagens.forEach(p => nomes.forEach(n => p.desequipar(n)));
+    tocarSom("vitoria");
+    mostrarToast(`A forja criou ${novo.nome}!`, `${novo.raridade}: ${novo.descricao()}`, "sucesso");
+    guardar();
+    checarConquistas({});
+  } catch (e) {
+    mostrarErro(e);
+  }
+  desenharFusao();
+  desenharLoja();
+  desenharLista();
+});
+
+function desenharBestiario(): void {
+  const classes = [...Jogo.TIPOS, "Chefe"];
+  const conhecidas = classes.filter(c => progresso.bestiario[c]);
+  elemento("bestiario").innerHTML = `<p class="ajuda">${conhecidas.length}/${classes.length} classes enfrentadas.</p>
+    <div class="tabela-rolagem"><table class="tabela-bestiario"><thead><tr><th scope="col">Classe</th><th scope="col">Lutas</th><th scope="col">Vitórias</th><th scope="col">Derrotas</th><th scope="col">Maior golpe dela</th></tr></thead><tbody>
+    ${classes.map(c => {
+      const r = progresso.bestiario[c];
+      return r
+        ? `<tr><th scope="row">${c}</th><td>${r.enfrentados}</td><td>${r.vitorias}</td><td>${r.derrotas}</td><td>${r.maiorGolpe}</td></tr>`
+        : `<tr class="desconhecido"><th scope="row">???</th><td colspan="4">Ainda não enfrentada</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function desenharCombos(): void {
+  elemento("combos").innerHTML = COMBOS.map(c => `<li>🔗 <b>${esc(c.nome)}</b> (${c.classe} + alvo com ${c.efeitoNoAlvo}): ${esc(c.descricao)}</li>`).join("");
+}
+
+// Mapa de calor: taxa de vitória da classe da linha contra a da coluna
+function desenharMatriz(matriz: { [a: string]: { [b: string]: number } }): void {
+  const classes = Jogo.TIPOS;
+  const cor = (v: number) => `hsl(${Math.round(v * 120)} 60% 45%)`;
+  elemento("matriz").innerHTML = `<h4>Confronto direto (linha vence coluna)</h4><div class="tabela-rolagem"><table class="heatmap">
+    <thead><tr><th scope="col"><span class="visualmente-oculto">Classe</span></th>${classes.map(c => `<th scope="col" title="${c}">${c.slice(0, 3)}</th>`).join("")}</tr></thead>
+    <tbody>${classes.map(a => `<tr><th scope="row">${a}</th>${classes.map(b => a === b
+      ? `<td class="vazio">—</td>`
+      : `<td style="background:${cor(matriz[a][b])}" title="${a} vence ${b} em ${Math.round(matriz[a][b] * 100)}%">${Math.round(matriz[a][b] * 100)}</td>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
+// ---------- Exportar, importar e link ----------
+
+elemento("exportar-save").addEventListener("click", () => {
+  const blob = new Blob([exportarSave(jogo, progresso)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `arena-batalha-${hoje()}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  mostrarToast("Progresso exportado", "Guarde o arquivo para importar em outro navegador.", "sucesso");
+});
+
+elemento("importar-save").addEventListener("change", async evento => {
+  const input = evento.target as HTMLInputElement;
+  const arquivo = input.files?.[0];
+  if (!arquivo) return;
+  try {
+    importarSave(await arquivo.text());
+    location.reload();
+  } catch (e) {
+    mostrarErro(e);
+  }
+  input.value = "";
+});
+
+elemento("compartilhar").addEventListener("click", async () => {
+  if (!batalha || !lutaAtual) return;
+  lutaAtual.dec = batalha.decisoesGravadas;
+  const url = `${location.origin}${location.pathname}#luta=${codificar(lutaAtual)}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    mostrarToast("Link copiado", batalha.terminou() ? "Quem abrir verá a mesma luta." : "O link refaz a luta até este ponto.", "sucesso");
+  } catch {
+    prompt("Copie o link da luta:", url);
+  }
+});
+
+// Abre a luta de um link (#luta=...)
+function abrirLinkDeLuta(): void {
+  const m = location.hash.match(/^#luta=(.+)$/);
+  if (!m) return;
+  const luta = decodificar(m[1]);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (!luta) { mostrarToast("Link de luta inválido", "O link pode estar incompleto."); return; }
+  try {
+    comecarLuta({
+      modo: luta.modo, ladoA: luta.a.map(lutadorDe), ladoB: luta.b.map(lutadorDe), originais: new Map(),
+      ia: luta.ia in ESTRATEGIAS ? luta.ia : "agressiva", arena: luta.arena, controlarA: luta.ctrlA, controlarB: luta.ctrlB,
+      personalidades: luta.pers, semente: luta.semente, contexto: "link",
+      regra: REGRAS.find(r => r.id === luta.regra), decisoes: luta.dec,
+    });
+    mostrarToast("Replay de um link", "A luta está sendo refeita exatamente como aconteceu.", "sucesso");
+  } catch (e) {
+    mostrarErro(e);
+  }
+}
+
 // ---------- Eventos da interface ----------
 
 const ajudas: { [modo: string]: string[] } = {
@@ -793,7 +1379,12 @@ const ajudas: { [modo: string]: string[] } = {
   campal: ["Todos contra todos: o último de pé vence. Escolha 3 ou mais lutadores.", "IDs dos lutadores (ex.: 1,2,3,4)", ""],
   torneio: ["Chave eliminatória: duelos um a um; quem vence volta com a vida cheia. Escolha 4 ou 8 lutadores.", "IDs da chave (ex.: 1,2,3,4)", ""],
   torre: [`Um herói sobe ${ANDARES_DA_TORRE} andares; a cada 5 há um chefe. Cada andar vencido rende moedas.`, "ID do herói", ""],
+  campanha: ["Roguelite: escolha caminhos num mapa, colete relíquias e enfrente o chefe sem recuperar a vida entre as lutas.", "ID do herói", ""],
+  draft: ["Banam e escolham classes alternadamente; depois as equipes se enfrentam.", "", ""],
+  desafio: ["Um desafio novo por dia, igual para todos, com uma regra maluca.", "", ""],
 };
+
+const MODOS_ESPECIAIS = ["campanha", "draft", "desafio"];
 
 function atualizarAjuda(): void {
   const modo = valor("modo");
@@ -806,11 +1397,43 @@ function atualizarAjuda(): void {
   elemento("campo-b").hidden = umLado(modo);
   elemento("placar-versus").hidden = umLado(modo);
   if (umLado(modo)) (elemento("lado-b") as HTMLInputElement).value = "";
+  // Draft e desafio criam os próprios lutadores; a campanha só precisa do herói
+  elemento("placar").hidden = modo === "draft" || modo === "desafio";
+  elemento("iniciar").hidden = MODOS_ESPECIAIS.includes(modo);
+  elemento("campo-dois").hidden = !(["duelo", "equipes", "sobrevivencia", "draft"].includes(modo));
+  elemento("dica-formacao").hidden = !["equipes", "draft", "desafio"].includes(modo);
+  for (const m of MODOS_ESPECIAIS) elemento(`painel-${m}`).hidden = modo !== m;
+  if (modo === "campanha") desenharCampanha();
+  if (modo === "draft") desenharDraft();
+  if (modo === "desafio") desenharDesafio();
 }
 
 // Botões dos cartões: lado, equipamentos e remoção
 elemento("lista").addEventListener("click", evento => {
   const alvo = evento.target as HTMLElement;
+  const talento = alvo.closest<HTMLButtonElement>("button[data-talento]");
+  if (talento) {
+    try {
+      const p = jogo.buscar(Number(talento.dataset.id));
+      p.escolherTalento(talento.dataset.talento as string);
+      tocarSom("cura");
+      mostrarToast(`${p.nome} aprendeu ${talentoPorId(talento.dataset.talento as string)?.nome}`, "", "sucesso");
+      guardar();
+      checarConquistas({});
+    } catch (e) {
+      mostrarErro(e);
+    }
+    desenharLista();
+    return;
+  }
+  const linha = alvo.closest<HTMLButtonElement>("button[data-linha]");
+  if (linha) {
+    const p = jogo.buscar(Number(linha.dataset.linha));
+    p.linha = p.linha === "tras" ? "frente" : "tras";
+    guardar();
+    desenharLista();
+    return;
+  }
   const desequipar = alvo.closest<HTMLButtonElement>("button[data-desequipar]");
   if (desequipar) {
     jogo.buscar(Number(desequipar.dataset.id)).desequipar(desequipar.dataset.desequipar as string);
@@ -846,7 +1469,7 @@ elemento("lista").addEventListener("click", evento => {
   const id = botao.dataset.id as string;
   const campo = elemento(`lado-${lado}`) as HTMLInputElement;
   const modo = valor("modo");
-  const unico = modo === "duelo" || ((modo === "sobrevivencia" || modo === "torre") && lado === "a");
+  const unico = modo === "duelo" || ((modo === "sobrevivencia" || modo === "torre" || modo === "campanha") && lado === "a");
   const ids = idsDoLado(lado);
   if (ids.includes(id)) {
     campo.value = ids.filter(i => i !== id).join(",");
@@ -985,9 +1608,14 @@ iniciarAudioNoPrimeiroClique();
 atualizarBotoesSom();
 atualizarMoedas();
 desenharLoja();
+desenharFusao();
+desenharBestiario();
+desenharCombos();
 desenharConquistas();
 desenharVantagens();
 atualizarAjudaArena();
 atualizarAjuda();
 atualizarPrevia();
 desenharLista();
+abrirLinkDeLuta();
+window.addEventListener("hashchange", abrirLinkDeLuta);

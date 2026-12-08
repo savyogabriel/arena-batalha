@@ -1,6 +1,10 @@
 import { EnergiaInsuficienteError, HabilidadeBloqueadaError } from "../Erros.js";
 import { IAAgressiva } from "../Estrategias.js";
 import { ARENAS } from "../Arenas.js";
+import { aplicarCombo } from "../Combos.js";
+import { BatalhaInvalidaError } from "../Erros.js";
+// Multiplicador do golpe corpo a corpo em quem está protegido na linha de trás
+export const PROTECAO_RETAGUARDA = 0.6;
 export class Batalha {
     constructor(participantes) {
         this._log = [];
@@ -12,6 +16,10 @@ export class Batalha {
         this._turnoIniciado = false; // os efeitos do primeiro da fila já foram aplicados
         this._fimAnunciado = false;
         this._historicoVida = new Map();
+        this._estrategiasProprias = new Map();
+        this._intencoes = new Map();
+        this._decisoes = [];
+        this._ultimoPoderArena = -Infinity;
         participantes.forEach(p => p.restaurar());
         this._participantes = participantes;
         participantes.forEach(p => this._historicoVida.set(p, [p.vida]));
@@ -23,6 +31,52 @@ export class Batalha {
     get arena() { return this._arena; }
     get participantes() { return this._participantes; }
     get limiteRodadas() { return Batalha.LIMITE_RODADAS; }
+    get decisoesGravadas() { return [...this._decisoes]; }
+    // Só o modo equipes usa linha de frente e retaguarda
+    get usaFormacao() { return false; }
+    // ---------- IA por personagem (personalidades) ----------
+    definirEstrategia(p, e) {
+        this._estrategiasProprias.set(p, e);
+    }
+    estrategiaDe(p) {
+        return this._estrategiasProprias.get(p) ?? this._estrategia;
+    }
+    // O que a IA pretende fazer nesta rodada (null se ainda não decidiu ou é o jogador)
+    intencao(p) {
+        return this._intencoes.get(p) ?? null;
+    }
+    // Índice do lado do personagem (0 = lado A); -1 se não está lutando agora
+    indiceLado(p) {
+        return this.lados().findIndex(l => l.includes(p));
+    }
+    // ---------- Poder da arena (só o jogador usa; não gasta o turno) ----------
+    poderArenaPronto() {
+        const poder = this._arena.poder;
+        return !!poder && !!this.vezDoJogador() && this._rodada - this._ultimoPoderArena >= poder.recarga;
+    }
+    rodadasParaPoderArena() {
+        const poder = this._arena.poder;
+        if (!poder)
+            return Infinity;
+        return Math.max(0, poder.recarga - (this._rodada - this._ultimoPoderArena));
+    }
+    usarPoderArena(alvo) {
+        const poder = this._arena.poder;
+        const p = this.vezDoJogador();
+        if (!poder || !p)
+            throw new BatalhaInvalidaError("o poder da arena só pode ser usado na sua vez.");
+        if (!this.poderArenaPronto())
+            throw new BatalhaInvalidaError(`o poder da arena recarrega em ${this.rodadasParaPoderArena()} rodada(s).`);
+        const validos = poder.alvo === "aliado" ? this.aliadosDe(p) : this.inimigosVivosDe(p);
+        if (!validos.includes(alvo))
+            throw new BatalhaInvalidaError(`${poder.nome} precisa de um ${poder.alvo} vivo.`);
+        this._ultimoPoderArena = this._rodada;
+        this._decisoes.push({ tipo: "arena", alvo: alvo.id });
+        const mensagens = [poder.usar(alvo)];
+        this.depoisDaAcao(mensagens);
+        this.registrar(mensagens);
+        return mensagens;
+    }
     // A arena vale para todos os participantes
     set arena(a) {
         this._arena = a;
@@ -105,6 +159,31 @@ export class Batalha {
         mensagens.push(...this._arena.aoIniciarRodada(this._rodada, this.vivos(this.lados().flat())));
         this._fila = this.ordem();
         this._turnoIniciado = false;
+        this.preverIntencoes();
+    }
+    // A IA decide no começo da rodada; a interface mostra a intenção de cada inimigo
+    preverIntencoes() {
+        this._intencoes.clear();
+        for (const p of this._fila) {
+            if (this._controlados.has(p) || !p.estaVivo())
+                continue;
+            const inimigos = this.inimigosVivosDe(p);
+            if (inimigos.length)
+                this._intencoes.set(p, this.estrategiaDe(p).decidir(p, this.aliadosDe(p), inimigos));
+        }
+    }
+    // A intenção ainda vale se o alvo segue vivo e do lado certo
+    decisaoDaIA(p, inimigos) {
+        const prevista = this._intencoes.get(p);
+        this._intencoes.delete(p);
+        // Silenciado ou sem energia depois da previsão: decide de novo
+        if (prevista && !(prevista.tipo === "habilidade" && !p.podeUsarHabilidade()) && !(prevista.tipo === "ultimate" && !p.ultimatePronta)) {
+            const alvoOk = prevista.tipo === "defender"
+                || (prevista.tipo === "habilidade" && p.habilidadeEmAliado ? prevista.alvo.estaVivo() && this.aliadosDe(p).includes(prevista.alvo) : inimigos.includes(prevista.alvo));
+            if (alvoOk)
+                return prevista;
+        }
+        return this.estrategiaDe(p).decidir(p, this.aliadosDe(p), inimigos);
     }
     processarFila(mensagens, decisaoJogador) {
         while (this._fila.length && !this.acabouPorDerrota()) {
@@ -132,12 +211,13 @@ export class Batalha {
                 decisao = decisaoJogador;
                 decisaoJogador = undefined;
                 // erro do jogador não gasta o turno: a interface mostra e ele escolhe de novo
-                mensagens.push(this.executar(personagem, decisao));
+                mensagens.push(...this.executar(personagem, decisao));
+                this._decisoes.push({ tipo: decisao.tipo, alvo: decisao.alvo.id });
             }
             else {
-                decisao = this._estrategia.decidir(personagem, this.aliadosDe(personagem), inimigos);
+                decisao = this.decisaoDaIA(personagem, inimigos);
                 try {
-                    mensagens.push(this.executar(personagem, decisao));
+                    mensagens.push(...this.executar(personagem, decisao));
                 }
                 catch (erro) {
                     // A IA errou: tentou a habilidade sem energia (ou silenciada) e perde a vez
@@ -186,14 +266,42 @@ export class Batalha {
     inimigosDe(p) {
         return this.lados().filter(lado => !lado.includes(p)).flat();
     }
+    // Alvo na retaguarda, com um aliado vivo na frente, sofre menos de golpe corpo a corpo
+    protegidoNaRetaguarda(autor, alvo) {
+        if (!this.usaFormacao || autor.aDistancia || alvo.linha !== "tras")
+            return false;
+        const lado = this.lados().find(l => l.includes(alvo)) ?? [];
+        return lado.some(q => q !== alvo && q.estaVivo() && q.linha === "frente");
+    }
     executar(p, d) {
-        if (d.tipo === "habilidade")
-            return p.usarHabilidade(d.alvo);
-        if (d.tipo === "ultimate")
-            return p.usarUltimate(d.alvo);
         if (d.tipo === "defender")
-            return p.defender();
-        return p.atacar(d.alvo);
+            return [p.defender()];
+        const emInimigo = !(d.tipo === "habilidade" && p.habilidadeEmAliado);
+        const protegido = emInimigo && this.protegidoNaRetaguarda(p, d.alvo);
+        const efeitosAntes = d.alvo.efeitos.map(e => e.nome);
+        if (protegido)
+            p.definirMultiplicadorTemporario(PROTECAO_RETAGUARDA);
+        let mensagem;
+        try {
+            if (d.tipo === "habilidade")
+                mensagem = p.usarHabilidade(d.alvo);
+            else if (d.tipo === "ultimate")
+                mensagem = p.usarUltimate(d.alvo);
+            else
+                mensagem = p.atacar(d.alvo);
+        }
+        finally {
+            p.definirMultiplicadorTemporario(1);
+        }
+        const mensagens = [protegido ? `${mensagem} (${d.alvo.nome} estava protegido na retaguarda)` : mensagem];
+        if (d.tipo === "habilidade" && emInimigo) {
+            const combo = aplicarCombo(p, d.alvo, efeitosAntes);
+            if (combo) {
+                mensagens.push(combo);
+                p.estatisticas.combos++;
+            }
+        }
+        return mensagens;
     }
 }
 Batalha.LIMITE_RODADAS = 100;

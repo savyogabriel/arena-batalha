@@ -25,6 +25,7 @@ export class BatalhaEquipes extends Batalha {
   get sinergias(): [Sinergia[], Sinergia[]] { return this._sinergias; }
 
   get nome(): string { return "Equipes"; }
+  get usaFormacao(): boolean { return true; }
 
   protected lados(): Personagem[][] {
     return [this._timeA, this._timeB];

@@ -1,3 +1,4 @@
+import { aleatorio } from "./Aleatorio.js";
 import { Chefe } from "./Chefe.js";
 import { criarPersonagem, TIPOS } from "./Fabrica.js";
 export const ANDARES_DA_TORRE = 10;
@@ -5,7 +6,7 @@ export const CHEFE_A_CADA = 5;
 const NOMES = ["Grimm", "Vex", "Sombra", "Krull", "Nyx", "Brann", "Ossos", "Raze", "Ilsa", "Torv"];
 const CHEFES = [["Golias", "o Guardião"], ["Malakar", "o Senhor da Torre"]];
 // Inimigos da torre: um por andar, mais fortes a cada andar; chefe a cada 5
-export function gerarAndares(quantidade = ANDARES_DA_TORRE, sortear = Math.random) {
+export function gerarAndares(quantidade = ANDARES_DA_TORRE, sortear = aleatorio) {
     const inimigos = [];
     for (let andar = 1; andar <= quantidade; andar++) {
         const id = -andar; // IDs negativos: não colidem com o cadastro

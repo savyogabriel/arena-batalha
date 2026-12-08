@@ -2,14 +2,17 @@
 export const MULTIPLICADOR_VANTAGEM = 1.25;
 
 export const VANTAGENS: { [classe: string]: string[] } = {
-  Guerreiro: ["Arqueiro", "Ninja"],
+  Guerreiro: ["Arqueiro", "Ninja", "Bardo"],
   Arqueiro: ["Mago", "Necromante"],
-  Mago: ["Guerreiro", "Paladino"],
+  Mago: ["Guerreiro", "Paladino", "Ilusionista"],
   Ninja: ["Mago", "Curandeiro"],
-  Paladino: ["Vampiro", "Necromante"],
+  Paladino: ["Vampiro", "Necromante", "Ilusionista"],
   Vampiro: ["Curandeiro", "Arqueiro"],
   Necromante: ["Guerreiro", "Paladino"],
   Curandeiro: ["Vampiro"],
+  Bardo: ["Ninja", "Arqueiro"],
+  Berserker: ["Paladino", "Curandeiro"],
+  Ilusionista: ["Guerreiro", "Berserker"],
 };
 
 export function temVantagem(atacante: string, alvo: string): boolean {

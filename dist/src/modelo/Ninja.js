@@ -1,3 +1,4 @@
+import { aleatorio } from "./Aleatorio.js";
 import { Personagem } from "./Personagem.js";
 import { Veneno } from "./Efeitos.js";
 export class Ninja extends Personagem {
@@ -11,7 +12,7 @@ export class Ninja extends Personagem {
     get descricaoHabilidade() { return "Sombra: ataca duas vezes e envenena. Tem 25% de chance de desviar de qualquer golpe."; }
     get custoHabilidade() { return 20; }
     receberDano(dano) {
-        if (Math.random() < this._chanceEsquiva) {
+        if (aleatorio() < this._chanceEsquiva) {
             this.registrarEsquiva();
             return 0; // desviou
         }

@@ -97,6 +97,27 @@ jogador (ex.: habilidade sem energia) não gasta o turno.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
+## 🆕 Novidades da versão 5
+
+- **Talentos** (`Talentos.ts`): nos níveis 3, 6 e 9 o herói escolhe 1 de 2 passivas (Força bruta ou Vigor, Vampirismo ou Regeneração, Pele de ferro ou Adrenalina). `TalentoInvalidoError`.
+- **Combos** (`Combos.ts`): uma habilidade que acerta um alvo com certo efeito dispara um bônus. Ex.: Bola de fogo em alvo envenenado causa uma *Explosão tóxica*.
+- **Formação** (modo equipes): quem está na retaguarda sofre 40% menos de golpes corpo a corpo enquanto houver um aliado vivo na frente. A linha muda pelo cartão.
+- **Intenção da IA**: o HUD mostra o que cada inimigo vai fazer na rodada e em quem.
+- **Novas IAs**: Fácil, Oportunista e Difícil (olha um turno à frente, finaliza quem pode cair e foca o suporte). **Personalidades**: cada inimigo pode ganhar uma IA sorteada.
+- **Novas classes**: Bardo (inspira aliados e silencia com o ataque), Berserker (mais forte quanto mais ferido) e Ilusionista (imagens que anulam golpes inteiros).
+- **Campanha roguelite** (`Campanha.ts`): mapa ramificado com combate, elite, evento, loja de relíquias, descanso e chefe. A vida não volta entre as lutas. `CampanhaInvalidaError`.
+- **Draft** (`Draft.ts`): bans e escolhas alternadas em cobra, com a IA escolhendo counters. `DraftInvalidoError`.
+- **Desafio diário** (`Desafio.ts`): mesma semente e regra maluca para todos no mesmo dia, com recorde diário.
+- **2 jogadores no mesmo computador**: o lado B também pode ser controlado.
+- **Poder da arena**: na sua vez, sem gastar o turno, você usa a arena (ex.: escolher onde o raio cai na Tempestade).
+- **Forja** (`Loja.ts`): 3 raros viram 1 épico; 2 épicos viram 1 **lendário** com passiva única. `FusaoInvalidaError`.
+- **Bestiário**, lista de **combos** e **mapa de calor** classe × classe no simulador.
+- **Sorteio com semente** (`Aleatorio.ts`): o **link de replay** refaz a luta exatamente igual (semente, lutadores e decisões do jogador). **Exportar e importar** o progresso em JSON (`SaveInvalidoError`).
+- **Acessibilidade**: atalhos de teclado no modo controlado (A, H, D, U, P e 1–9 para o alvo) e respeito a `prefers-reduced-motion`.
+- **Testes de propriedade**: 300 lutas aleatórias conferem que vida, energia e carga nunca saem dos limites; 2000 golpes conferem que a defesa nunca bloqueia mais que metade; replays com a mesma semente dão o mesmo resultado.
+
+<img src="docs/divisor.svg" width="100%" alt="">
+
 ## 🆕 Novidades da versão 4
 
 - **Modo controlado**: marque "Eu controlo o lado A" e escolha a ação de cada turno (atacar, habilidade, defender ou ultimate) e o alvo. A `Batalha` agora anda turno a turno e para quando é a vez do jogador (`vezDoJogador()`). Se o jogador errar (ex.: sem energia), a exceção aparece e o turno não é perdido.

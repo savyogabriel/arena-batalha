@@ -1,4 +1,5 @@
 // Testes simples, sem framework. Rode com: npm test
+import { Personagem } from "../src/modelo/Personagem.js";
 import { Jogo } from "../src/modelo/Jogo.js";
 import { Guerreiro } from "../src/modelo/Guerreiro.js";
 import { Mago } from "../src/modelo/Mago.js";
@@ -32,6 +33,20 @@ import { gerarAndares } from "../src/modelo/Torre.js";
 import { Chefe } from "../src/modelo/Chefe.js";
 import { simularBalanceamento } from "../src/modelo/Simulador.js";
 import { CONQUISTAS, novasConquistas } from "../src/modelo/Conquistas.js";
+
+import { semear, aleatorio, novaSemente } from "../src/modelo/Aleatorio.js";
+import { TALENTOS } from "../src/modelo/Talentos.js";
+import { TalentoInvalidoError, DraftInvalidoError, CampanhaInvalidaError, FusaoInvalidaError } from "../src/modelo/Erros.js";
+import { Bardo } from "../src/modelo/Bardo.js";
+import { Berserker } from "../src/modelo/Berserker.js";
+import { Ilusionista } from "../src/modelo/Ilusionista.js";
+import { IAFacil, IADificil, IAOportunista, ESTRATEGIAS } from "../src/modelo/Estrategias.js";
+import { Draft, ORDEM_DRAFT } from "../src/modelo/Draft.js";
+import { gerarDesafio, REGRAS } from "../src/modelo/Desafio.js";
+import { Campanha, CAMADAS } from "../src/modelo/Campanha.js";
+import { registrarNoBestiario, Bestiario } from "../src/modelo/Bestiario.js";
+import { TIPOS, criarPersonagem } from "../src/modelo/Fabrica.js";
+import { PROTECAO_RETAGUARDA } from "../src/modelo/batalhas/Batalha.js";
 
 let falhas = 0;
 
@@ -466,6 +481,265 @@ teste("Conquistas: só devolve as novas", () => {
   const novas = novasConquistas(resumo, new Set(["primeira"]));
   esperar(novas.some(c => c.id === "comandante") && !novas.some(c => c.id === "primeira"), "deveria ignorar as já obtidas");
   esperar(CONQUISTAS.length >= 10, "pelo menos 10 conquistas");
+});
+
+// ---------- Versão 5 ----------
+
+teste("RNG com semente repete a mesma luta", () => {
+  const lutar = () => {
+    semear(42);
+    const d = new Duelo(new Ninja(1, "A"), new Arqueiro(2, "B"));
+    d.lutarAteOFim();
+    semear(null);
+    return d.log.join("|");
+  };
+  esperar(lutar() === lutar(), "a mesma semente deveria dar o mesmo registro");
+});
+
+teste("Talentos: exige nível, um por nível, e somam aos atributos", () => {
+  const g = new Guerreiro(1, "G");
+  esperarErro(() => g.escolherTalento("forca"), TalentoInvalidoError);
+  g.definirProgresso(3, 0);
+  esperar(g.talentosPendentes().join() === "3", "nível 3 libera um talento");
+  const antes = g.ataque;
+  g.escolherTalento("forca");
+  esperar(g.ataque === antes + 3, "Força bruta dá +3 de ataque");
+  esperarErro(() => g.escolherTalento("vigor"), TalentoInvalidoError);
+  esperarErro(() => g.escolherTalento("nada"), TalentoInvalidoError);
+  esperar(g.clonar().talentos.includes("forca"), "o clone mantém os talentos");
+});
+
+teste("Talento de regeneração cura no início do turno", () => {
+  const m = new Mago(1, "M");
+  m.definirProgresso(6, 0, ["vigor", "regeneracao"]);
+  m.perderVida(30);
+  const antes = m.vida;
+  m.iniciarTurno();
+  esperar(m.vida === antes + 3, `esperava +3, foi ${m.vida - antes}`);
+});
+
+teste("Combo: Bola de fogo em alvo envenenado causa dano extra", () => {
+  const mago = new Mago(1, "M");
+  mago.chanceSilenciar = 0;
+  const alvo = new Paladino(2, "P");
+  const d = new Duelo(mago, alvo);
+  d.estrategia = { nome: "teste", decidir: (p, _a, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
+  alvo.adicionarEfeito(new Veneno(3, 5));
+  const vidaAntes = alvo.vida;
+  d.controlar(alvo);
+  const msgs = d.proximaRodada();
+  esperar(msgs.some(m => m.includes("Explosão tóxica")), "deveria disparar o combo");
+  esperar(mago.estatisticas.combos === 1, "o combo conta nas estatísticas");
+  esperar(vidaAntes - alvo.vida > 30, "o combo soma dano");
+});
+
+teste("Posicionamento: retaguarda protegida de golpe corpo a corpo", () => {
+  const g = new Guerreiro(1, "G");
+  const frente = new Paladino(2, "P"), tras = new Mago(3, "M");
+  const b = new BatalhaEquipes([g], [frente, tras]);
+  esperar(tras.linha === "tras" && frente.linha === "frente", "linhas padrão pela classe");
+  esperar(b.protegidoNaRetaguarda(g, tras), "o mago atrás do paladino está protegido");
+  esperar(!b.protegidoNaRetaguarda(new Arqueiro(4, "A"), tras), "ataque à distância ignora a proteção");
+  frente.perderVida(9999);
+  esperar(!b.protegidoNaRetaguarda(g, tras), "sem ninguém na frente, não há proteção");
+  esperar(PROTECAO_RETAGUARDA < 1, "a proteção reduz o dano");
+});
+
+teste("Intenção da IA é prevista no início da rodada e cumprida", () => {
+  const a = new Guerreiro(1, "A"), b = new Mago(2, "B");
+  const d = new Duelo(a, b);
+  d.controlar(a);
+  d.proximaRodada(); // B é mais rápido e age; depois espera A
+  d.proximaRodada({ tipo: "defender", alvo: a });
+  d.proximaRodada(); // começa a rodada 2 e para na vez de A ou depois de B
+  esperar(d.vezDoJogador() === a, "deveria esperar o jogador");
+  esperar(d.rodada === 2, "rodada 2");
+});
+
+teste("IA difícil finaliza quem pode cair neste turno", () => {
+  const p = new Guerreiro(1, "G");
+  const quase = new Mago(2, "Quase"), cheio = new Paladino(3, "Cheio");
+  quase.perderVida(quase.vida - 5);
+  const d = new IADificil().decidir(p, [p], [cheio, quase]);
+  esperar(d.alvo === quase && d.tipo === "atacar", `esperava atacar Quase, veio ${d.tipo} em ${d.alvo.nome}`);
+});
+
+teste("IA difícil foca o suporte inimigo", () => {
+  const p = new Guerreiro(1, "G");
+  const cura = new Curandeiro(2, "C"), m = new Mago(3, "M");
+  esperar(new IADificil().decidir(p, [p], [m, cura]).alvo === cura, "deveria mirar o Curandeiro");
+});
+
+teste("IA fácil e oportunista só devolvem ações válidas", () => {
+  for (const ia of [new IAFacil(), new IAOportunista()]) {
+    for (let i = 0; i < 50; i++) {
+      const p = new Necromante(1, "N"), inim: Personagem[] = [new Ninja(2, "X"), new Vampiro(3, "Y")];
+      const d = ia.decidir(p, [p], inim);
+      esperar(d.tipo === "defender" || inim.includes(d.alvo) || d.alvo === p, `${ia.nome} escolheu alvo inválido`);
+      esperar(d.tipo !== "ultimate", `${ia.nome} não tem ultimate pronta`);
+    }
+  }
+  esperar(Object.keys(ESTRATEGIAS).length === 6, "seis IAs disponíveis");
+});
+
+teste("Personalidade por personagem sobrepõe a IA da batalha", () => {
+  const a = new Guerreiro(1, "A"), b = new Mago(2, "B");
+  const d = new Duelo(a, b);
+  const f = new IAFacil();
+  d.definirEstrategia(b, f);
+  esperar(d.estrategiaDe(b) === f && d.estrategiaDe(a) === d.estrategia, "estratégia própria só para B");
+});
+
+teste("Novas classes: Bardo inspira, Berserker escala, Ilusionista anula golpes", () => {
+  const bardo = new Bardo(1, "B"), g = new Guerreiro(2, "G");
+  bardo.usarHabilidade(g);
+  esperar(g.temEfeito("Inspirado"), "o aliado fica inspirado");
+  const bers = new Berserker(3, "Z");
+  const base = bers.ataque;
+  bers.perderVida(Math.floor(bers.vidaMaxima / 2));
+  esperar(bers.ataque > base, "o Berserker ferido bate mais forte");
+  const ilu = new Ilusionista(4, "I");
+  ilu.usarHabilidade(g);
+  const vida = ilu.vida;
+  ilu.receberDano(50);
+  ilu.receberDano(50);
+  esperar(ilu.vida === vida, "duas imagens anulam dois golpes");
+  ilu.receberDano(50);
+  esperar(ilu.vida < vida, "o terceiro golpe acerta");
+});
+
+teste("Poder da arena: só na vez do jogador, com recarga", () => {
+  const a = new Guerreiro(1, "A"), b = new Mago(2, "B");
+  const d = new Duelo(a, b);
+  d.arena = arenaPorChave("tempestade");
+  d.controlar(a);
+  esperarErro(() => d.usarPoderArena(b), BatalhaInvalidaError);
+  d.proximaRodada();
+  esperar(d.vezDoJogador() === a, "vez do jogador");
+  const vida = b.vida;
+  d.usarPoderArena(b);
+  esperar(b.vida === vida - 15, "o raio causa 15");
+  esperar(d.vezDoJogador() === a, "o poder não gasta o turno");
+  esperarErro(() => d.usarPoderArena(b), BatalhaInvalidaError);
+  esperar(d.decisoesGravadas.length === 1, "o uso fica gravado");
+});
+
+teste("Fusão: 3 raros viram um épico; itens consumidos", () => {
+  const c = new Carteira(1000);
+  esperarErro(() => c.fundir(["Botas aladas"]), FusaoInvalidaError);
+  for (const n of ["Botas aladas", "Manto arcano", "Machado rúnico"]) c.comprar(equipamentoPorNome(n)!);
+  const novo = c.fundir(["Botas aladas", "Manto arcano", "Machado rúnico"]);
+  esperar(novo.raridade === "épico", "vira épico");
+  esperar(!c.itens.includes("Botas aladas"), "os raros são consumidos");
+  c.comprar(equipamentoPorNome(["Lâmina vampírica", "Coroa do rei antigo"].find(n => n !== novo.nome)!)!);
+  const lendario = c.fundir(["Lâmina vampírica", "Coroa do rei antigo"]);
+  esperar(lendario.raridade === "lendário" && !!lendario.passiva, "dois épicos viram um lendário com passiva");
+});
+
+teste("Draft: ordem em cobra, sem repetir classe", () => {
+  const d = new Draft();
+  esperar(d.etapa?.tipo === "ban", "começa banindo");
+  d.escolher("Mago");
+  esperarErro(() => d.escolher("Mago"), DraftInvalidoError);
+  while (!d.terminou) d.escolher(d.sugestao());
+  const [a, b] = d.picks;
+  esperar(a.length === 3 && b.length === 3, "três para cada lado");
+  esperar(new Set([...a, ...b, ...d.bans[0], ...d.bans[1]]).size === ORDEM_DRAFT.length, "nenhuma classe repetida");
+  esperarErro(() => d.escolher("Ninja"), DraftInvalidoError);
+});
+
+teste("Desafio diário: mesma data, mesmo desafio", () => {
+  const x = gerarDesafio("2026-12-07"), y = gerarDesafio("2026-12-07"), z = gerarDesafio("2026-12-08");
+  esperar(JSON.stringify({ ...x, regra: x.regra.id }) === JSON.stringify({ ...y, regra: y.regra.id }), "determinístico");
+  esperar(x.semente !== z.semente, "outro dia, outra semente");
+  esperar(x.ladoA.length === 3 && REGRAS.includes(x.regra), "três lutadores e uma regra válida");
+});
+
+teste("Campanha: mapa conectado, vida persistente e relíquias", () => {
+  semear(7);
+  const c = new Campanha(new Guerreiro(1, "G"));
+  esperar(c.mapa.filter(n => n.camada === CAMADAS - 1).length === 1, "um chefe no fim");
+  for (const n of c.mapa) if (n.camada < CAMADAS - 1) esperar(n.ligacoes.length > 0, "todo nó leva adiante");
+  esperarErro(() => c.inimigos(), CampanhaInvalidaError);
+  const primeiro = c.opcoes()[0];
+  c.entrar(primeiro.id);
+  esperarErro(() => c.entrar(c.mapa[5].id), CampanhaInvalidaError);
+  const heroi = c.heroi.clonar();
+  const d = new Duelo(heroi, c.inimigos()[0]);
+  c.prepararLuta(heroi);
+  heroi.perderVida(40);
+  c.concluirCombate(heroi, true);
+  esperar(c.vida === heroi.vida && c.vida < c.vidaMaxima, "a vida que sobrou continua na jornada");
+  esperar(c.ouro > 0, "ganhou ouro");
+  const r = c.ganharReliquiaAleatoria()!;
+  const h2 = c.heroi.clonar();
+  new Duelo(h2, new Mago(2, "M"));
+  c.prepararLuta(h2);
+  esperar(h2.vida === c.vida, "a luta começa com a vida da jornada");
+  esperar(!!r, "relíquia");
+  semear(null);
+  void d;
+});
+
+teste("Bestiário registra quem foi enfrentado", () => {
+  const b: Bestiario = {};
+  registrarNoBestiario(b, [new Mago(1, "M")], true);
+  registrarNoBestiario(b, [new Mago(2, "M2")], false);
+  esperar(b.Mago.enfrentados === 2 && b.Mago.vitorias === 1 && b.Mago.derrotas === 1, "contagens");
+});
+
+// ---------- Testes de propriedade: invariantes em milhares de lutas aleatórias ----------
+
+teste("Propriedade: vida, energia e carga ficam sempre dentro dos limites", () => {
+  for (let n = 0; n < 300; n++) {
+    const semente = novaSemente();
+    semear(semente);
+    const tam = 1 + Math.floor(aleatorio() * 3);
+    const time = (base: number) => Array.from({ length: tam }, (_, i) => {
+      const p = criarPersonagem(TIPOS[Math.floor(aleatorio() * TIPOS.length)], base + i, `P${base + i}`);
+      p.definirProgresso(1 + Math.floor(aleatorio() * 9), 0);
+      return p;
+    });
+    const a = time(1), b = time(100);
+    const batalha = new BatalhaEquipes(a, b);
+    batalha.estrategia = ESTRATEGIAS[Object.keys(ESTRATEGIAS)[n % 6]]();
+    let guarda = 0;
+    while (!batalha.terminou() && guarda++ < 500) {
+      batalha.proximaRodada();
+      for (const p of [...a, ...b]) {
+        if (p.vida < 0 || p.vida > p.vidaMaxima) throw new Error(`semente ${semente}: vida ${p.vida}/${p.vidaMaxima} de ${p.classe}`);
+        if (p.energia < 0 || p.energia > 100) throw new Error(`semente ${semente}: energia ${p.energia}`);
+        if (p.carga < 0 || p.carga > 100) throw new Error(`semente ${semente}: carga ${p.carga}`);
+      }
+    }
+    esperar(batalha.terminou(), `semente ${semente}: a batalha deveria terminar`);
+  }
+  semear(null);
+});
+
+teste("Propriedade: a defesa nunca bloqueia mais que metade do golpe", () => {
+  for (let n = 0; n < 2000; n++) {
+    const p = new Guerreiro(1, "G");
+    p.receberBonus({ defesa: Math.floor(Math.random() * 40), vida: 1000 });
+    const golpe = 1 + Math.floor(Math.random() * 80);
+    const antes = p.vida;
+    p.receberDano(golpe);
+    esperar(antes - p.vida >= Math.ceil(golpe / 2), `golpe ${golpe} com defesa ${p.defesa} tirou só ${antes - p.vida}`);
+  }
+});
+
+teste("Propriedade: o mesmo replay (semente + decisões) dá o mesmo resultado", () => {
+  for (let n = 0; n < 30; n++) {
+    const semente = novaSemente();
+    const rodar = () => {
+      semear(semente);
+      const d = new Duelo(criarPersonagem(TIPOS[n % TIPOS.length], 1, "A"), criarPersonagem(TIPOS[(n * 3 + 1) % TIPOS.length], 2, "B"));
+      d.lutarAteOFim();
+      semear(null);
+      return d.log.join("|");
+    };
+    esperar(rodar() === rodar(), `semente ${semente} não repetiu`);
+  }
 });
 
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);

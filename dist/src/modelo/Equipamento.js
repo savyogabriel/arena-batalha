@@ -1,5 +1,6 @@
+import { descreverPassiva } from "./Talentos.js";
 export class Equipamento {
-    constructor(nome, bonusAtaque = 0, bonusVida = 0, bonusDefesa = 0, bonusVelocidade = 0, raridade = "comum", preco = 0) {
+    constructor(nome, bonusAtaque = 0, bonusVida = 0, bonusDefesa = 0, bonusVelocidade = 0, raridade = "comum", preco = 0, passiva) {
         this.nome = nome;
         this.bonusAtaque = bonusAtaque;
         this.bonusVida = bonusVida;
@@ -7,6 +8,7 @@ export class Equipamento {
         this.bonusVelocidade = bonusVelocidade;
         this.raridade = raridade;
         this.preco = preco;
+        this.passiva = passiva;
     }
     descricao() {
         const partes = [];
@@ -17,7 +19,9 @@ export class Equipamento {
         if (this.bonusDefesa)
             partes.push(`+${this.bonusDefesa} defesa`);
         if (this.bonusVelocidade)
-            partes.push(`+${this.bonusVelocidade} velocidade`);
+            partes.push(`${this.bonusVelocidade > 0 ? "+" : ""}${this.bonusVelocidade} velocidade`);
+        if (this.passiva)
+            partes.push(descreverPassiva(this.passiva));
         return partes.join(", ");
     }
 }
@@ -33,6 +37,9 @@ export const EQUIPAMENTOS = [
     new Equipamento("Machado rúnico", 6, 0, 0, -1, "raro", 80),
     new Equipamento("Lâmina vampírica", 8, 10, 0, 0, "épico", 150),
     new Equipamento("Coroa do rei antigo", 3, 25, 2, 1, "épico", 180),
+    // Lendários: só por fusão de dois épicos
+    new Equipamento("Égide do dragão", 0, 30, 4, 0, "lendário", 0, { regeneracao: 4 }),
+    new Equipamento("Lâmina do eclipse", 9, 0, 0, 2, "lendário", 0, { rouboVida: 0.2 }),
 ];
 export const MAX_EQUIPAMENTOS = 2;
 export function equipamentoPorNome(nome) {

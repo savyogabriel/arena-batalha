@@ -8,8 +8,11 @@ import { Ninja } from "./Ninja.js";
 import { Curandeiro } from "./Curandeiro.js";
 import { Paladino } from "./Paladino.js";
 import { Necromante } from "./Necromante.js";
+import { Bardo } from "./Bardo.js";
+import { Berserker } from "./Berserker.js";
+import { Ilusionista } from "./Ilusionista.js";
 
-export const TIPOS = ["Guerreiro", "Mago", "Arqueiro", "Vampiro", "Ninja", "Curandeiro", "Paladino", "Necromante"];
+export const TIPOS = ["Guerreiro", "Mago", "Arqueiro", "Vampiro", "Ninja", "Curandeiro", "Paladino", "Necromante", "Bardo", "Berserker", "Ilusionista"];
 
 // Cria o personagem pelo nome do tipo
 export function criarPersonagem(tipo: string, id: number, nome: string): Personagem {
@@ -22,6 +25,9 @@ export function criarPersonagem(tipo: string, id: number, nome: string): Persona
     case "Curandeiro": return new Curandeiro(id, nome);
     case "Paladino": return new Paladino(id, nome);
     case "Necromante": return new Necromante(id, nome);
+    case "Bardo": return new Bardo(id, nome);
+    case "Berserker": return new Berserker(id, nome);
+    case "Ilusionista": return new Ilusionista(id, nome);
     default: throw new CadastroInvalidoError(`Tipo desconhecido: ${tipo}`);
   }
 }

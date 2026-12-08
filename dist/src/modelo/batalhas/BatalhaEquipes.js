@@ -17,6 +17,7 @@ export class BatalhaEquipes extends Batalha {
     }
     get sinergias() { return this._sinergias; }
     get nome() { return "Equipes"; }
+    get usaFormacao() { return true; }
     lados() {
         return [this._timeA, this._timeB];
     }

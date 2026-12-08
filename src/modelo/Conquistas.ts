@@ -11,6 +11,12 @@ export type ResumoBatalha = {
   campeao: Personagem | null;
   maiorNivel: number;
   itensEpicos: number;
+  itensLendarios?: number;
+  talentos?: number;
+  campanhaVencida?: boolean;
+  desafioVencido?: boolean;
+  ia?: string;
+  hotseat?: boolean;
 };
 
 export type Conquista = { id: string; nome: string; descricao: string; icone: string; obtida(r: ResumoBatalha): boolean };
@@ -39,6 +45,14 @@ export const CONQUISTAS: Conquista[] = [
   { id: "campeao", nome: "Campeão", icone: "🏆", descricao: "Vença um torneio.", obtida: r => r.campeao !== null },
   { id: "nivel5", nome: "Veterano", icone: "⭐", descricao: "Tenha um herói no nível 5.", obtida: r => r.maiorNivel >= 5 },
   { id: "epico", nome: "Colecionador", icone: "💎", descricao: "Compre um item épico.", obtida: r => r.itensEpicos > 0 },
+  { id: "lendario", nome: "Ferreiro lendário", icone: "🔨", descricao: "Funda um item lendário.", obtida: r => (r.itensLendarios ?? 0) > 0 },
+  { id: "talento", nome: "Talentoso", icone: "🌟", descricao: "Escolha um talento para um herói.", obtida: r => (r.talentos ?? 0) > 0 },
+  { id: "combo", nome: "Combo!", icone: "🔗", descricao: "Dispare um combo entre habilidades.",
+    obtida: r => r.ladoA.some(p => p.estatisticas.combos > 0) },
+  { id: "dificil", nome: "Estrategista", icone: "🧠", descricao: "Vença a IA difícil.", obtida: r => r.ia === "dificil" && venceuA(r) },
+  { id: "jornada", nome: "Fim da jornada", icone: "🗺", descricao: "Complete uma campanha.", obtida: r => !!r.campanhaVencida },
+  { id: "diario", nome: "Desafiante", icone: "📅", descricao: "Vença um desafio diário.", obtida: r => !!r.desafioVencido },
+  { id: "duelistas", nome: "Rivais", icone: "🤝", descricao: "Termine uma partida de 2 jogadores.", obtida: r => !!r.hotseat && r.vencedores.length > 0 },
 ];
 
 // Devolve só as que acabaram de ser obtidas

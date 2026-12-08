@@ -44,6 +44,7 @@
           <button type="button" data-velocidade="4" aria-pressed="false">4x</button>
         </div>
         <button id="replay" class="secundario" disabled title="Rever a luta desde o começo">⟲ Replay</button>
+        <button id="compartilhar" class="secundario" disabled title="Copiar um link que refaz esta luta">🔗 Link</button>
       </div>
     </div>
     <p id="info-arena" class="ajuda"></p>
@@ -58,8 +59,10 @@
         <button type="button" class="primario" data-comando="habilidade" id="cmd-habilidade">✦ Habilidade</button>
         <button type="button" class="secundario" data-comando="defender">🛡 Defender</button>
         <button type="button" class="primario ultimate" data-comando="ultimate" id="cmd-ultimate">⚡ Ultimate</button>
+        <button type="button" class="secundario poder-arena" id="cmd-arena" hidden></button>
       </div>
       <p id="comando-dica" class="ajuda"></p>
+      <p class="ajuda atalhos">Teclado: <kbd>A</kbd> atacar · <kbd>H</kbd> habilidade · <kbd>D</kbd> defender · <kbd>U</kbd> ultimate · <kbd>P</kbd> poder da arena · <kbd>1</kbd>–<kbd>9</kbd> escolhe o alvo</p>
     </div>
     <div id="chave" class="chave" hidden></div>
     <div class="tela-luta">
@@ -104,6 +107,9 @@
             <option value="campal">Batalha campal</option>
             <option value="torneio">Torneio</option>
             <option value="torre">Torre</option>
+            <option value="campanha">Campanha (roguelite)</option>
+            <option value="draft">Draft</option>
+            <option value="desafio">Desafio diário</option>
           </select>
         </div>
         <div class="campo">
@@ -116,14 +122,23 @@
             <option value="agressiva">Agressiva</option>
             <option value="defensiva">Defensiva</option>
             <option value="aleatoria">Aleatória</option>
+            <option value="facil">Fácil</option>
+            <option value="oportunista">Oportunista</option>
+            <option value="dificil">Difícil (olha um turno à frente)</option>
           </select>
         </div>
       </div>
       <p id="ajuda-modo" class="ajuda"></p>
       <p id="ajuda-arena" class="ajuda"></p>
       <label class="checar"><input type="checkbox" id="controlar"> Eu controlo o lado A (escolho as ações de cada turno)</label>
+      <label class="checar" id="campo-dois"><input type="checkbox" id="dois-jogadores"> 2 jogadores no mesmo computador (o lado B também é controlado)</label>
+      <label class="checar"><input type="checkbox" id="personalidades"> Personalidades variadas: cada inimigo ganha uma IA sorteada</label>
 
-      <div class="placar">
+      <div id="painel-campanha" class="modo-especial" hidden></div>
+      <div id="painel-draft" class="modo-especial" hidden></div>
+      <div id="painel-desafio" class="modo-especial" hidden></div>
+
+      <div class="placar" id="placar">
         <div class="canto canto-a">
           <label for="lado-a" id="rotulo-a">Lado A</label>
           <div id="escalacao-a" class="escalacao" aria-live="polite"></div>
@@ -138,6 +153,7 @@
       </div>
       <div id="sinergias" class="sinergias" aria-live="polite"></div>
       <p id="dica-ids" class="ajuda">Escolha os lutadores pelos botões dos cartões ou digite os IDs separados por vírgula.</p>
+      <p id="dica-formacao" class="ajuda" hidden>Formação: quem está na <b>retaguarda</b> sofre 40% menos de golpes corpo a corpo enquanto houver um aliado vivo na frente. Troque a linha pelo cartão do personagem.</p>
       <button id="iniciar" class="primario largo">Iniciar batalha</button>
     </section>
 
@@ -176,6 +192,9 @@
         <summary>Loja</summary>
         <p class="ajuda">Itens comuns são grátis. Raros e épicos custam moedas, que você ganha lutando. Depois de comprar, equipe pelo cartão do personagem.</p>
         <div id="loja" class="loja"></div>
+        <h3 class="subtitulo">Forja</h3>
+        <p class="ajuda">Funda 3 itens raros num épico, ou 2 épicos num lendário (com uma passiva única). Os itens usados somem.</p>
+        <div id="fusao" class="fusao"></div>
       </details>
       <details class="bloco" id="painel-conquistas">
         <summary>Conquistas <span id="contagem-conquistas"></span></summary>
@@ -186,13 +205,27 @@
         <p class="ajuda">Roda centenas de duelos sem animação (cada classe contra todas as outras, nível 1, sem itens) e mostra a taxa de vitória.</p>
         <button id="simular" class="secundario">Simular 100 duelos por par</button>
         <div id="simulacao"></div>
+        <div id="matriz" class="matriz"></div>
+      </details>
+      <details class="bloco" id="painel-bestiario">
+        <summary>Bestiário</summary>
+        <p class="ajuda">Tudo o que seus heróis já enfrentaram.</p>
+        <div id="bestiario"></div>
+      </details>
+      <details class="bloco">
+        <summary>Combos</summary>
+        <p class="ajuda">Uma habilidade que acerta um alvo com certo efeito dispara um bônus.</p>
+        <ul id="combos" class="vantagens"></ul>
       </details>
       <details class="bloco">
         <summary>Vantagens entre classes</summary>
         <p class="ajuda">Quem tem vantagem causa 25% a mais de dano.</p>
         <ul id="vantagens" class="vantagens"></ul>
       </details>
-      <p class="ajuda">O progresso fica salvo neste navegador. <button id="apagar-save" type="button" class="link-perigo">Apagar progresso</button></p>
+      <p class="ajuda">O progresso fica salvo neste navegador.
+        <button id="exportar-save" type="button" class="secundario">Exportar</button>
+        <label class="secundario botao-arquivo">Importar<input id="importar-save" type="file" accept="application/json,.json" class="visualmente-oculto"></label>
+        <button id="apagar-save" type="button" class="link-perigo">Apagar progresso</button></p>
     </section>
   </main>
 

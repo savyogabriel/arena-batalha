@@ -108,3 +108,27 @@ export class Reflexo extends Efeito {
     get descricao() { return "Devolve 30% do dano de cada golpe recebido."; }
     get fracaoRefletida() { return 0.3; }
 }
+// Canção do Bardo: bate mais forte por alguns turnos
+export class Inspirado extends Efeito {
+    constructor(turnos = 2) { super(turnos); }
+    get nome() { return "Inspirado"; }
+    get icone() { return "🎵"; }
+    get descricao() { return "Causa 30% a mais de dano."; }
+    get multiplicadorDano() { return 1.3; }
+}
+// Imagens do Ilusionista: cada uma anula um golpe inteiro
+export class Ilusao extends Efeito {
+    constructor(imagens = 2, turnos = 3) { super(turnos); this._imagens = imagens; }
+    get nome() { return "Ilusão"; }
+    get icone() { return "🪄"; }
+    get imagens() { return this._imagens; }
+    get descricao() { return `${this._imagens} imagem(ns): cada uma anula um golpe inteiro.`; }
+    absorver(dano) {
+        if (dano <= 0 || this._imagens <= 0)
+            return dano;
+        this._imagens--;
+        if (this._imagens === 0)
+            this._turnos = 0;
+        return 0;
+    }
+}

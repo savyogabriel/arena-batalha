@@ -1,4 +1,6 @@
-export type Raridade = "comum" | "raro" | "épico";
+import { Passivas, descreverPassiva } from "./Talentos.js";
+
+export type Raridade = "comum" | "raro" | "épico" | "lendário";
 
 // Composição: o personagem "tem" equipamentos, que somam bônus aos atributos
 export interface Equipavel {
@@ -9,6 +11,7 @@ export interface Equipavel {
   readonly bonusVelocidade?: number;
   readonly raridade?: Raridade;
   readonly preco?: number;
+  readonly passiva?: Passivas;
   descricao(): string;
 }
 
@@ -21,6 +24,7 @@ export class Equipamento implements Equipavel {
     readonly bonusVelocidade = 0,
     readonly raridade: Raridade = "comum",
     readonly preco = 0,
+    readonly passiva?: Passivas,
   ) {}
 
   descricao(): string {
@@ -28,7 +32,8 @@ export class Equipamento implements Equipavel {
     if (this.bonusAtaque) partes.push(`+${this.bonusAtaque} ataque`);
     if (this.bonusVida) partes.push(`+${this.bonusVida} vida`);
     if (this.bonusDefesa) partes.push(`+${this.bonusDefesa} defesa`);
-    if (this.bonusVelocidade) partes.push(`+${this.bonusVelocidade} velocidade`);
+    if (this.bonusVelocidade) partes.push(`${this.bonusVelocidade > 0 ? "+" : ""}${this.bonusVelocidade} velocidade`);
+    if (this.passiva) partes.push(descreverPassiva(this.passiva));
     return partes.join(", ");
   }
 }
@@ -45,6 +50,9 @@ export const EQUIPAMENTOS: Equipamento[] = [
   new Equipamento("Machado rúnico", 6, 0, 0, -1, "raro", 80),
   new Equipamento("Lâmina vampírica", 8, 10, 0, 0, "épico", 150),
   new Equipamento("Coroa do rei antigo", 3, 25, 2, 1, "épico", 180),
+  // Lendários: só por fusão de dois épicos
+  new Equipamento("Égide do dragão", 0, 30, 4, 0, "lendário", 0, { regeneracao: 4 }),
+  new Equipamento("Lâmina do eclipse", 9, 0, 0, 2, "lendário", 0, { rouboVida: 0.2 }),
 ];
 
 export const MAX_EQUIPAMENTOS = 2;

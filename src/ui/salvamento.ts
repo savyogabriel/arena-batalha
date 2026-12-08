@@ -1,28 +1,75 @@
-// Guarda o progresso no navegador (localStorage): cadastro, níveis, moedas, itens e conquistas
+// Guarda o progresso no navegador (localStorage): cadastro, níveis, talentos, moedas, itens,
+// conquistas, bestiário e recordes. Também exporta e importa o progresso como JSON.
 import { Jogo } from "../modelo/Jogo.js";
 import { Carteira } from "../modelo/Loja.js";
 import { equipamentoPorNome } from "../modelo/Equipamento.js";
+import { Linha } from "../modelo/Personagem.js";
+import { Bestiario } from "../modelo/Bestiario.js";
+import { SaveInvalidoError } from "../modelo/Erros.js";
 import { Aparencia, aparencias } from "./sprites.js";
 
 const CHAVE = "arena-batalha:save:v1";
 
-type PersonagemSalvo = { tipo: string; id: number; nome: string; nivel: number; xp: number; equipamentos: string[]; aparencia?: Aparencia };
-type Save = { personagens: PersonagemSalvo[]; moedas: number; itens: string[]; conquistas: string[]; melhorAndar: number };
+type PersonagemSalvo = {
+  tipo: string; id: number; nome: string; nivel: number; xp: number; equipamentos: string[];
+  aparencia?: Aparencia; talentos?: string[]; linha?: Linha;
+};
+type Save = {
+  personagens: PersonagemSalvo[]; moedas: number; itens: string[]; conquistas: string[]; melhorAndar: number;
+  bestiario?: Bestiario; desafios?: { [data: string]: number }; campanhasVencidas?: number;
+};
 
-export type Progresso = { carteira: Carteira; conquistas: Set<string>; melhorAndar: number };
+export type Progresso = {
+  carteira: Carteira; conquistas: Set<string>; melhorAndar: number;
+  bestiario: Bestiario; desafios: { [data: string]: number }; campanhasVencidas: number;
+};
 
-export function salvar(jogo: Jogo, progresso: Progresso): void {
-  const save: Save = {
+export function progressoVazio(): Progresso {
+  return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0 };
+}
+
+function montarSave(jogo: Jogo, progresso: Progresso): Save {
+  return {
     personagens: jogo.personagens.map(p => ({
       tipo: p.classe, id: p.id, nome: p.nome, nivel: p.nivel, xp: p.xp,
       equipamentos: p.equipamentos.map(e => e.nome), aparencia: aparencias.get(p.id),
+      talentos: p.talentos, linha: p.linha,
     })),
     moedas: progresso.carteira.moedas,
     itens: progresso.carteira.itens,
     conquistas: [...progresso.conquistas],
     melhorAndar: progresso.melhorAndar,
+    bestiario: progresso.bestiario,
+    desafios: progresso.desafios,
+    campanhasVencidas: progresso.campanhasVencidas,
   };
-  try { localStorage.setItem(CHAVE, JSON.stringify(save)); } catch { /* armazenamento cheio ou bloqueado */ }
+}
+
+export function salvar(jogo: Jogo, progresso: Progresso): void {
+  try { localStorage.setItem(CHAVE, JSON.stringify(montarSave(jogo, progresso))); } catch { /* armazenamento cheio ou bloqueado */ }
+}
+
+function aplicarSave(jogo: Jogo, save: Save): Progresso {
+  for (const s of save.personagens ?? []) {
+    try {
+      const p = jogo.criar(s.tipo, s.id, s.nome);
+      p.definirProgresso(s.nivel ?? 1, s.xp ?? 0, s.talentos ?? []);
+      for (const nome of s.equipamentos ?? []) {
+        const item = equipamentoPorNome(nome);
+        if (item) p.equipar(item);
+      }
+      if (s.linha === "frente" || s.linha === "tras") p.linha = s.linha;
+      if (s.aparencia) aparencias.set(s.id, s.aparencia);
+    } catch { /* ignora um personagem inválido e segue com o resto */ }
+  }
+  return {
+    carteira: new Carteira(save.moedas ?? 0, save.itens ?? []),
+    conquistas: new Set(save.conquistas ?? []),
+    melhorAndar: save.melhorAndar ?? 0,
+    bestiario: save.bestiario ?? {},
+    desafios: save.desafios ?? {},
+    campanhasVencidas: save.campanhasVencidas ?? 0,
+  };
 }
 
 // Devolve null se não houver nada salvo (ou se o save estiver corrompido)
@@ -35,24 +82,30 @@ export function carregar(jogo: Jogo): Progresso | null {
   } catch {
     return null;
   }
-  for (const s of save.personagens ?? []) {
-    try {
-      const p = jogo.criar(s.tipo, s.id, s.nome);
-      p.definirProgresso(s.nivel ?? 1, s.xp ?? 0);
-      for (const nome of s.equipamentos ?? []) {
-        const item = equipamentoPorNome(nome);
-        if (item) p.equipar(item);
-      }
-      if (s.aparencia) aparencias.set(s.id, s.aparencia);
-    } catch { /* ignora um personagem inválido e segue com o resto */ }
-  }
-  return {
-    carteira: new Carteira(save.moedas ?? 0, save.itens ?? []),
-    conquistas: new Set(save.conquistas ?? []),
-    melhorAndar: save.melhorAndar ?? 0,
-  };
+  return aplicarSave(jogo, save);
 }
 
 export function apagarSave(): void {
   localStorage.removeItem(CHAVE);
+}
+
+export function exportarSave(jogo: Jogo, progresso: Progresso): string {
+  return JSON.stringify({ formato: "arena-batalha", versao: 1, ...montarSave(jogo, progresso) }, null, 2);
+}
+
+// Confere o arquivo e substitui o save do navegador; a página recarrega depois
+export function importarSave(texto: string): void {
+  let dados: Save & { formato?: string };
+  try {
+    dados = JSON.parse(texto);
+  } catch {
+    throw new SaveInvalidoError("o arquivo não é um JSON válido.");
+  }
+  if (dados.formato !== "arena-batalha" || !Array.isArray(dados.personagens)) {
+    throw new SaveInvalidoError("não parece um progresso exportado da Arena de Batalha.");
+  }
+  const teste = new Jogo();
+  aplicarSave(teste, dados);
+  if (dados.personagens.length && !teste.personagens.length) throw new SaveInvalidoError("nenhum personagem pôde ser lido.");
+  localStorage.setItem(CHAVE, JSON.stringify(dados));
 }

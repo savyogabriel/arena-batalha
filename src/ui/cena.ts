@@ -574,6 +574,9 @@ function golpeDe(classe: string, especial: boolean): Golpe {
     case "Curandeiro": return especial ? cura : ataqueMagico;
     case "Paladino": return especial ? escudoDivino : corpoACorpo;
     case "Necromante": return especial ? maldicao : ataqueMagico;
+    case "Bardo": return especial ? cura : ataqueMagico;
+    case "Berserker": return especial ? golpePesado : corpoACorpo;
+    case "Ilusionista": return especial ? maldicao : ataqueMagico;
     default: return corpoACorpo;
   }
 }

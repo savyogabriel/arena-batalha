@@ -1,3 +1,4 @@
+import { aleatorio } from "./Aleatorio.js";
 import { Personagem } from "./Personagem.js";
 import { Atordoado } from "./Efeitos.js";
 
@@ -19,8 +20,8 @@ export class Guerreiro extends Personagem {
   protected efeitoHabilidade(alvo: Personagem): string {
     const dano = this.causarDano(alvo, Math.round(this.ataque * 1.5)); // arredonda o 1,5x
     let mensagem = `${this.nome} deu um golpe pesado em ${alvo.nome} e causou ${dano} de dano.`;
-    // Math.random() sorteia um número entre 0 e 1: menor que 0.35 acontece em 35% das vezes
-    if (alvo.estaVivo() && Math.random() < this._chanceAtordoar) {
+    // aleatorio() sorteia um número entre 0 e 1: menor que 0.35 acontece em 35% das vezes
+    if (alvo.estaVivo() && aleatorio() < this._chanceAtordoar) {
       alvo.adicionarEfeito(new Atordoado());
       mensagem += ` ${alvo.nome} ficou atordoado!`;
     }

@@ -1,3 +1,4 @@
+import { aleatorio } from "./Aleatorio.js";
 import { Personagem } from "./Personagem.js";
 import { Queimadura, Silencio } from "./Efeitos.js";
 
@@ -20,7 +21,7 @@ export class Mago extends Personagem {
     if (alvo.estaVivo()) {
       alvo.adicionarEfeito(new Queimadura());
       // a fumaça pode silenciar o alvo
-      if (Math.random() < this._chanceSilenciar) {
+      if (aleatorio() < this._chanceSilenciar) {
         alvo.adicionarEfeito(new Silencio(1));
         mensagem += ` ${alvo.nome} foi silenciado!`;
       }

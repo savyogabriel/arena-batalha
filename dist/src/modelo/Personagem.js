@@ -1,15 +1,18 @@
-import { EnergiaInsuficienteError, JogadorDerrotadoError, EquipamentoInvalidoError, HabilidadeBloqueadaError, UltimateIndisponivelError, } from "./Erros.js";
+import { EnergiaInsuficienteError, JogadorDerrotadoError, EquipamentoInvalidoError, HabilidadeBloqueadaError, UltimateIndisponivelError, TalentoInvalidoError, } from "./Erros.js";
+import { somarPassivas, talentoPorId, NIVEIS_DE_TALENTO } from "./Talentos.js";
 import { MAX_EQUIPAMENTOS } from "./Equipamento.js";
 import { multiplicadorVantagem } from "./Vantagens.js";
 function novasEstatisticas() {
     return {
         danoCausado: 0, danoRecebido: 0, curaFeita: 0, curaRecebida: 0, criticos: 0, esquivas: 0,
-        maiorGolpe: 0, esquivasSeguidas: 0, maxEsquivasSeguidas: 0, ultimates: 0,
+        maiorGolpe: 0, esquivasSeguidas: 0, maxEsquivasSeguidas: 0, ultimates: 0, combos: 0,
     };
 }
 export const CARGA_ULTIMATE = 100;
 export const VIDA_POR_NIVEL = 8;
 export const ATAQUE_POR_NIVEL = 2;
+export const ENERGIA_INICIAL = 30;
+export const CLASSES_A_DISTANCIA = ["Mago", "Arqueiro", "Curandeiro", "Necromante", "Bardo", "Ilusionista"];
 export class Personagem {
     constructor(id, nome, vida, ataque, velocidade = 5) {
         this._defendendo = false;
@@ -22,13 +25,16 @@ export class Personagem {
         this._ultimateUsada = false;
         this._stats = novasEstatisticas();
         this._arena = { multiplicadorCura: 1, turnosExtraVeneno: 0 };
+        this._talentos = [];
+        this._linha = null;
+        this._multiplicadorTemporario = 1; // aplicado só durante uma ação (posicionamento)
         this._id = id;
         this._nome = nome;
         this._vida = vida;
         this._vidaMaxima = vida;
         this._ataque = ataque;
         this._velocidade = velocidade;
-        this._energia = 30;
+        this._energia = ENERGIA_INICIAL;
     }
     get id() { return this._id; }
     get nome() { return this._nome; }
@@ -44,27 +50,60 @@ export class Personagem {
     get ultimateUsada() { return this._ultimateUsada; }
     get ultimatePronta() { return this._carga >= CARGA_ULTIMATE && !this._ultimateUsada; }
     get estatisticas() { return this._stats; }
+    get talentos() { return [...this._talentos]; }
+    get aDistancia() { return CLASSES_A_DISTANCIA.includes(this.classe); }
+    get linha() { return this._linha ?? (this.aDistancia ? "tras" : "frente"); }
+    set linha(l) { this._linha = l; }
+    // Talentos escolhidos + passivas dos itens (ex.: lendários)
+    get passivas() {
+        const lista = [];
+        for (const id of this._talentos) {
+            const t = talentoPorId(id);
+            if (t)
+                lista.push(t.passiva);
+        }
+        for (const item of this._equipamentos)
+            if (item.passiva)
+                lista.push(item.passiva);
+        return somarPassivas(lista);
+    }
+    // Níveis de talento já alcançados e ainda sem escolha
+    talentosPendentes() {
+        return NIVEIS_DE_TALENTO.filter(n => this._nivel >= n && !this._talentos.some(id => talentoPorId(id)?.nivel === n));
+    }
+    escolherTalento(id) {
+        const t = talentoPorId(id);
+        if (!t)
+            throw new TalentoInvalidoError(`não existe o talento "${id}".`);
+        if (this._nivel < t.nivel)
+            throw new TalentoInvalidoError(`${t.nome} exige nível ${t.nivel}.`);
+        if (this._talentos.some(x => talentoPorId(x)?.nivel === t.nivel)) {
+            throw new TalentoInvalidoError(`${this.nome} já escolheu o talento do nível ${t.nivel}.`);
+        }
+        this._talentos.push(id);
+        this._vida = this.vidaMaxima;
+    }
     // Os atributos somam os bônus dos equipamentos e da batalha
     get vidaMaxima() {
-        let total = this._vidaMaxima + this._bonus.vida;
+        let total = this._vidaMaxima + this._bonus.vida + this.passivas.vida;
         for (const item of this._equipamentos)
             total += item.bonusVida;
         return total;
     }
     get ataque() {
-        let total = this._ataque + this._bonus.ataque;
+        let total = this._ataque + this._bonus.ataque + this.passivas.ataque;
         for (const item of this._equipamentos)
             total += item.bonusAtaque;
         return total;
     }
     get defesa() {
-        let total = this._bonus.defesa;
+        let total = this._bonus.defesa + this.passivas.defesa;
         for (const item of this._equipamentos)
             total += item.bonusDefesa;
         return total;
     }
     get velocidade() {
-        let total = this._velocidade + this._bonus.velocidade;
+        let total = this._velocidade + this._bonus.velocidade + this.passivas.velocidade;
         for (const item of this._equipamentos)
             total += item.bonusVelocidade ?? 0;
         for (const efeito of this._efeitos)
@@ -89,13 +128,14 @@ export class Personagem {
         copia._bonus = { ...this._bonus };
         copia._stats = novasEstatisticas();
         copia._arena = { ...this._arena };
+        copia._talentos = [...this._talentos];
         return copia;
     }
     // Deixa pronto para uma nova batalha
     restaurar() {
         this._bonus = { ataque: 0, vida: 0, defesa: 0, velocidade: 0 };
         this._vida = this.vidaMaxima;
-        this._energia = 30;
+        this._energia = ENERGIA_INICIAL + this.passivas.energiaInicial;
         this._defendendo = false;
         this._efeitos = [];
         this._carga = 0;
@@ -106,9 +146,22 @@ export class Personagem {
     // Volta à vida cheia entre lutas (torneio), mantendo as estatísticas
     recuperarTudo() {
         this._vida = this.vidaMaxima;
-        this._energia = 30;
+        this._energia = ENERGIA_INICIAL + this.passivas.energiaInicial;
         this._defendendo = false;
         this._efeitos = [];
+    }
+    // Campanha: a vida que sobrou da luta anterior
+    definirVida(v) {
+        this._vida = Math.max(1, Math.min(Math.round(v), this.vidaMaxima));
+    }
+    // Regras especiais (desafio diário): começa com a ultimate cheia
+    encherUltimate() {
+        if (!this._ultimateUsada)
+            this._carga = CARGA_ULTIMATE;
+    }
+    // Multiplica o próximo golpe (ex.: alvo protegido na linha de trás). Volta a 1 depois.
+    definirMultiplicadorTemporario(m) {
+        this._multiplicadorTemporario = m;
     }
     receberBonus(bonus) {
         this._bonus.ataque += bonus.ataque ?? 0;
@@ -142,10 +195,16 @@ export class Personagem {
         this._vida = this.vidaMaxima;
     }
     // Usado ao carregar um personagem salvo
-    definirProgresso(nivel, xp) {
+    definirProgresso(nivel, xp, talentos = []) {
         while (this._nivel < nivel)
             this.subirNivel();
         this._xp = Math.max(0, xp);
+        for (const id of talentos) {
+            try {
+                this.escolherTalento(id);
+            }
+            catch { /* talento inválido no save: ignora */ }
+        }
     }
     // ---------- Dano e cura ----------
     // Todo golpe passa por aqui: vantagem de classe, fúria, reflexo e estatísticas
@@ -153,7 +212,11 @@ export class Personagem {
         let bruto = valor * multiplicadorVantagem(this.classe, alvo.classe);
         for (const efeito of this._efeitos)
             bruto *= efeito.multiplicadorDano;
+        bruto *= this._multiplicadorTemporario;
         const dano = alvo.receberDano(Math.round(bruto));
+        const roubo = this.passivas.rouboVida;
+        if (roubo > 0 && dano > 0)
+            this.curar(Math.floor(dano * roubo));
         this._stats.danoCausado += dano;
         if (dano > this._stats.maiorGolpe)
             this._stats.maiorGolpe = dano;
@@ -256,6 +319,12 @@ export class Personagem {
             efeito.passarTurno();
         }
         this.removerEfeitosAcabados();
+        const regen = this.passivas.regeneracao;
+        if (regen > 0 && this.estaVivo()) {
+            const curado = this.curar(regen);
+            if (curado > 0)
+                mensagens.push(`${this.nome} regenera ${curado} de vida.`);
+        }
         if (!this.estaVivo()) {
             mensagens.push(`${this.nome} caiu!`);
             podeAgir = false;

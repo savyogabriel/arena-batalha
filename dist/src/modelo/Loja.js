@@ -1,5 +1,11 @@
-import { SaldoInsuficienteError, EquipamentoInvalidoError } from "./Erros.js";
-import { EQUIPAMENTOS } from "./Equipamento.js";
+import { SaldoInsuficienteError, EquipamentoInvalidoError, FusaoInvalidaError } from "./Erros.js";
+import { EQUIPAMENTOS, equipamentoPorNome } from "./Equipamento.js";
+import { sortear } from "./Aleatorio.js";
+// Fusão: 3 raros viram 1 épico; 2 épicos viram 1 lendário
+export const RECEITAS = [
+    { de: "raro", quantidade: 3, para: "épico" },
+    { de: "épico", quantidade: 2, para: "lendário" },
+];
 // Moedas e itens comprados. Itens comuns são de graça; raros e épicos se compram.
 export class Carteira {
     constructor(moedas = 0, itens = []) {
@@ -28,7 +34,28 @@ export class Carteira {
         this._moedas -= item.preco;
         this._itens.add(item.nome);
     }
+    // Consome os itens escolhidos e devolve o item novo (sorteado entre os que ainda não tem)
+    fundir(nomes) {
+        const itens = nomes.map(n => equipamentoPorNome(n));
+        if (itens.some(i => !i))
+            throw new FusaoInvalidaError("item desconhecido.");
+        if (new Set(nomes).size !== nomes.length)
+            throw new FusaoInvalidaError("escolha itens diferentes.");
+        const lista = itens;
+        if (lista.some(i => !this._itens.has(i.nome)))
+            throw new FusaoInvalidaError("você só pode fundir itens que comprou.");
+        const receita = RECEITAS.find(r => lista.every(i => i.raridade === r.de) && lista.length === r.quantidade);
+        if (!receita)
+            throw new FusaoInvalidaError("use 3 itens raros ou 2 épicos.");
+        const opcoes = EQUIPAMENTOS.filter(e => e.raridade === receita.para && !this._itens.has(e.nome));
+        if (opcoes.length === 0)
+            throw new FusaoInvalidaError(`você já tem todos os itens ${receita.para}s.`);
+        const novo = sortear(opcoes);
+        lista.forEach(i => this._itens.delete(i.nome));
+        this._itens.add(novo.nome);
+        return novo;
+    }
 }
 export function itensDaLoja() {
-    return EQUIPAMENTOS.filter(e => e.raridade !== "comum");
+    return EQUIPAMENTOS.filter(e => e.raridade === "raro" || e.raridade === "épico");
 }

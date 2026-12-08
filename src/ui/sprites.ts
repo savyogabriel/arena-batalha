@@ -130,6 +130,18 @@ function arma(g: Grade, classe: string): void {
     ret(g, 13, 3, 13, 15, "#3a2a44");
     ret(g, 12, 1, 14, 2, "#e8e8e8");
     ret(g, 13, 2, 13, 2, "#a05ae0");
+  } else if (classe === "Bardo") {
+    ret(g, 13, 4, 13, 9, madeira);
+    ret(g, 12, 10, 14, 13, "#c07a3a");
+    ret(g, 13, 11, 13, 11, "#3a2410");
+  } else if (classe === "Berserker") {
+    ret(g, 13, 3, 13, 13, madeira);
+    ret(g, 11, 3, 12, 6, "#b8bec8");
+    ret(g, 14, 3, 15, 6, "#b8bec8");
+  } else if (classe === "Ilusionista") {
+    ret(g, 13, 6, 13, 15, "#4a3a6a");
+    ret(g, 12, 3, 14, 5, "#7ad0ff");
+    ret(g, 13, 4, 13, 4, "#ffffff");
   } else if (classe === "Ninja") {
     ret(g, 13, 7, 13, 10, "#d8dde6");
     ret(g, 13, 11, 13, 11, madeira);
