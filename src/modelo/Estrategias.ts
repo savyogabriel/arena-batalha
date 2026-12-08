@@ -1,6 +1,6 @@
 import { Personagem } from "./Personagem.js";
 
-export type TipoAcao = "atacar" | "habilidade" | "defender";
+export type TipoAcao = "atacar" | "habilidade" | "defender" | "ultimate";
 export type Decisao = { tipo: TipoAcao; alvo: Personagem };
 
 // Padrão Strategy: cada IA decide a ação de um jeito
@@ -31,7 +31,7 @@ function sortear<T>(lista: T[]): T {
 }
 
 function temEnergia(p: Personagem): boolean {
-  return p.energia >= p.custoHabilidade;
+  return p.podeUsarHabilidade();
 }
 
 // Ataca o mais fraco e usa a habilidade sempre que pode
@@ -39,6 +39,7 @@ export class IAAgressiva implements Estrategia {
   readonly nome = "Agressiva";
   decidir(p: Personagem, aliados: Personagem[], inimigos: Personagem[]): Decisao {
     const alvo = maisFraco(inimigos);
+    if (p.ultimatePronta) return { tipo: "ultimate", alvo };
     if (p.habilidadeEmAliado) {
       const apoio = p.alvoDeApoio(aliados);
       if (apoio && temEnergia(p)) return { tipo: "habilidade", alvo: apoio };
@@ -54,6 +55,7 @@ export class IADefensiva implements Estrategia {
   readonly nome = "Defensiva";
   decidir(p: Personagem, aliados: Personagem[], inimigos: Personagem[]): Decisao {
     const alvo = maisForte(inimigos);
+    if (p.ultimatePronta) return { tipo: "ultimate", alvo };
     if (p.habilidadeEmAliado) {
       const apoio = p.alvoDeApoio(aliados);
       if (apoio && temEnergia(p)) return { tipo: "habilidade", alvo: apoio };
@@ -74,6 +76,7 @@ export class IAAleatoria implements Estrategia {
       { tipo: "defender", alvo: p },
       { tipo: "habilidade", alvo: p.habilidadeEmAliado ? sortear(aliados) : sortear(inimigos) },
     ];
+    if (p.ultimatePronta) opcoes.push({ tipo: "ultimate", alvo: sortear(inimigos) });
     return sortear(opcoes);
   }
 }

@@ -20,6 +20,18 @@ import { EQUIPAMENTOS, equipamentoPorNome } from "../src/modelo/Equipamento.js";
 import { IAAgressiva, IADefensiva, IAAleatoria } from "../src/modelo/Estrategias.js";
 import { observar, gravar } from "../src/ui/eventos.js";
 import { BatalhaEquipes } from "../src/modelo/batalhas/BatalhaEquipes.js";
+import { Campal } from "../src/modelo/batalhas/Campal.js";
+import { Torneio } from "../src/modelo/batalhas/Torneio.js";
+import { Sangramento, Lentidao, Furia, Silencio, Reflexo } from "../src/modelo/Efeitos.js";
+import { multiplicadorVantagem } from "../src/modelo/Vantagens.js";
+import { sinergiasDe } from "../src/modelo/Sinergias.js";
+import { Carteira } from "../src/modelo/Loja.js";
+import { SaldoInsuficienteError, HabilidadeBloqueadaError, UltimateIndisponivelError } from "../src/modelo/Erros.js";
+import { arenaPorChave } from "../src/modelo/Arenas.js";
+import { gerarAndares } from "../src/modelo/Torre.js";
+import { Chefe } from "../src/modelo/Chefe.js";
+import { simularBalanceamento } from "../src/modelo/Simulador.js";
+import { CONQUISTAS, novasConquistas } from "../src/modelo/Conquistas.js";
 
 let falhas = 0;
 
@@ -96,9 +108,9 @@ teste("Vampiro recupera metade do dano causado sem passar da vida máxima", () =
 teste("Arqueiro com 100% de crítico causa dano dobrado", () => {
   const arqueiro = new Arqueiro(1, "A");
   arqueiro.chanceCritico = 1;
-  const alvo = new Mago(2, "M");
+  const alvo = new Vampiro(2, "V"); // sem vantagem de classe entre os dois
   arqueiro.atacar(alvo);
-  esperar(alvo.vida === 80 - 28, `vida esperada 52, veio ${alvo.vida}`);
+  esperar(alvo.vida === 100 - 28, `vida esperada 72, veio ${alvo.vida}`);
 });
 
 teste("Ninja com 100% de esquiva não recebe dano", () => {
@@ -267,6 +279,184 @@ teste("ID inválido lança CadastroInvalidoError", () => {
     try { jogo.criar("Mago", id, "X"); } catch (e) { falhou = e instanceof CadastroInvalidoError; }
     esperar(falhou, `aceitou o ID ${id}`);
   }
+});
+
+// ---------- Novidades da versão 4 ----------
+
+teste("Vantagem de classe aumenta o dano em 25%", () => {
+  esperar(multiplicadorVantagem("Guerreiro", "Arqueiro") === 1.25, "Guerreiro deveria ter vantagem");
+  esperar(multiplicadorVantagem("Arqueiro", "Guerreiro") === 1, "Arqueiro não tem vantagem sobre Guerreiro");
+  const g = new Guerreiro(1, "G"), a = new Arqueiro(2, "A");
+  g.atacar(a);
+  esperar(a.vida === 90 - Math.round(15 * 1.25), `dano errado: ${90 - a.vida}`);
+});
+
+teste("Mais rápido age primeiro na rodada", () => {
+  const g = new Guerreiro(1, "G"), n = new Ninja(2, "N"); // Ninja velocidade 9, Guerreiro 3
+  n.chanceEsquiva = 0;
+  const duelo = new Duelo(g, n);
+  const msgs = duelo.proximaRodada();
+  const iNinja = msgs.findIndex(m => m.startsWith("N ")), iGuerreiro = msgs.findIndex(m => m.startsWith("G "));
+  esperar(iNinja >= 0 && iGuerreiro >= 0 && iNinja < iGuerreiro, "o Ninja deveria agir antes");
+});
+
+teste("Lentidão reduz a velocidade", () => {
+  const n = new Ninja(1, "N");
+  const antes = n.velocidade;
+  n.adicionarEfeito(new Lentidao());
+  esperar(n.velocidade === antes - 4, "deveria ficar 4 mais lento");
+});
+
+teste("Sangramento piora a cada turno", () => {
+  const m = new Mago(1, "M");
+  m.adicionarEfeito(new Sangramento(3, 3));
+  m.iniciarTurno(); m.iniciarTurno();
+  esperar(m.vida === 80 - 3 - 5, `vida errada: ${m.vida}`);
+});
+
+teste("Silêncio impede a habilidade com HabilidadeBloqueadaError", () => {
+  const m = new Mago(1, "M"), g = new Guerreiro(2, "G");
+  m.adicionarEfeito(new Silencio());
+  esperar(!m.podeUsarHabilidade(), "não deveria poder usar");
+  esperarErro(() => m.usarHabilidade(g), HabilidadeBloqueadaError);
+});
+
+teste("Fúria aumenta o dano causado", () => {
+  const v = new Vampiro(1, "V"), alvo = new Vampiro(2, "W");
+  v.adicionarEfeito(new Furia());
+  v.atacar(alvo);
+  esperar(alvo.vida === 100 - Math.round(12 * 1.3), `dano errado: ${100 - alvo.vida}`);
+});
+
+teste("Reflexo devolve 30% do dano a quem atacou", () => {
+  const a = new Vampiro(1, "A"), alvo = new Vampiro(2, "B");
+  alvo.adicionarEfeito(new Reflexo());
+  const golpe = a.atacar(alvo); // Vampiro recupera metade do dano: compara com a cura
+  esperar(a.estatisticas.danoRecebido === Math.floor(12 * 0.3), `refletiu ${a.estatisticas.danoRecebido} (${golpe})`);
+});
+
+teste("Ultimate só funciona com a carga cheia e uma vez por luta", () => {
+  const g = new Guerreiro(1, "G"), alvo = new Paladino(2, "P");
+  esperarErro(() => g.usarUltimate(alvo), UltimateIndisponivelError);
+  g.perderVida(100); // apanhar carrega a ultimate
+  esperar(g.ultimatePronta, "deveria estar pronta");
+  g.usarUltimate(alvo);
+  esperar(!g.ultimatePronta && g.ultimateUsada, "só uma vez por luta");
+  esperarErro(() => g.usarUltimate(alvo), UltimateIndisponivelError);
+});
+
+teste("Sinergia Guerreiro + Mago dá +3 de ataque na batalha de equipes", () => {
+  const g = new Guerreiro(1, "G"), m = new Mago(2, "M"), a = new Arqueiro(3, "A"), n = new Ninja(4, "N");
+  esperar(sinergiasDe(["Guerreiro", "Mago"]).length === 1, "deveria achar a sinergia");
+  const b = new BatalhaEquipes([g, m], [a, n]);
+  esperar(g.ataque === 18 && m.ataque === 13, `ataque errado: ${g.ataque}, ${m.ataque}`);
+  esperar(b.sinergias[0].length === 1 && b.sinergias[1].length === 1, "Arqueiro + Ninja também combinam");
+});
+
+teste("XP sobe de nível e aumenta vida e ataque", () => {
+  const g = new Guerreiro(1, "G");
+  const niveis = g.ganharXp(100);
+  esperar(niveis === 1 && g.nivel === 2, "deveria subir para o nível 2");
+  esperar(g.vidaMaxima === 128 && g.ataque === 17, `atributos: ${g.vidaMaxima}, ${g.ataque}`);
+  const clone = g.clonar();
+  esperar(clone.nivel === 2 && clone.ataque === 17, "o clone mantém o nível");
+});
+
+teste("Loja: comprar gasta moedas e falta de saldo lança SaldoInsuficienteError", () => {
+  const c = new Carteira(100);
+  const botas = equipamentoPorNome("Botas aladas")!;
+  const lamina = equipamentoPorNome("Lâmina vampírica")!;
+  esperar(!c.possui(botas) && c.possui(equipamentoPorNome("Espada longa")!), "comuns são grátis; raros não");
+  c.comprar(botas);
+  esperar(c.moedas === 40 && c.possui(botas), "deveria ter comprado");
+  esperarErro(() => c.comprar(lamina), SaldoInsuficienteError);
+  esperarErro(() => c.comprar(botas), EquipamentoInvalidoError);
+});
+
+teste("Batalha campal termina com um só de pé", () => {
+  const lutadores = [new Guerreiro(1, "G"), new Mago(2, "M"), new Arqueiro(3, "A"), new Vampiro(4, "V")];
+  const b = new Campal(lutadores);
+  b.lutarAteOFim();
+  esperar(b.terminou(), "deveria terminar");
+  esperar(b.empatou() || b.vencedores().length === 1, "só um vencedor");
+  esperarErro(() => new Campal(lutadores.slice(0, 2)), BatalhaInvalidaError);
+});
+
+teste("Torneio de 4 coroa um campeão depois de 3 partidas", () => {
+  const lutadores = [new Guerreiro(1, "G"), new Mago(2, "M"), new Arqueiro(3, "A"), new Vampiro(4, "V")];
+  const t = new Torneio(lutadores);
+  t.lutarAteOFim();
+  esperar(t.terminou() && t.campeao !== null, "deveria ter campeão");
+  esperar(t.chave.length === 3 && t.chave[1].length === 2, `chave errada: ${t.chave.map(f => f.length)}`);
+  esperarErro(() => new Torneio(lutadores.slice(0, 3)), BatalhaInvalidaError);
+});
+
+teste("Torre gera 10 andares com chefes no 5 e no 10", () => {
+  const andares = gerarAndares();
+  esperar(andares.length === 10, "10 andares");
+  esperar(andares[4] instanceof Chefe && andares[9] instanceof Chefe, "chefes nos andares 5 e 10");
+  esperar(andares[8].nivel > andares[0].nivel, "andares mais altos são mais fortes");
+});
+
+teste("Chefe entra na fase dois na metade da vida", () => {
+  const c = new Chefe(-5, "Golias", "o Guardião", 5);
+  c.receberDano(Math.ceil(c.vidaMaxima / 2) + c.defesa);
+  esperar(c.faseDois && c.temEfeito("Fúria"), "deveria enfurecer");
+});
+
+teste("Arena do pântano faz o veneno durar mais; templo aumenta a cura", () => {
+  const m = new Mago(1, "M"), c = new Curandeiro(2, "C");
+  const b = new Duelo(m, c);
+  b.arena = arenaPorChave("pantano");
+  m.adicionarEfeito(new Veneno(3, 5));
+  esperar(m.efeitos[0].turnos === 5, `turnos: ${m.efeitos[0].turnos}`);
+  b.arena = arenaPorChave("templo");
+  m.perderVida(50);
+  esperar(m.curar(10) === 15, "cura 50% maior");
+});
+
+teste("Jogador controla o lado A: a batalha espera a decisão", () => {
+  const g = new Guerreiro(1, "G"), m = new Mago(2, "M");
+  const b = new Duelo(g, m);
+  b.controlar(g);
+  b.proximaRodada(); // Mago é mais rápido: age e depois espera o Guerreiro
+  esperar(b.vezDoJogador() === g, "deveria ser a vez do jogador");
+  const antes = m.vida;
+  b.proximaRodada({ tipo: "atacar", alvo: m });
+  esperar(m.vida < antes, "o ataque do jogador deveria acontecer");
+  esperar(b.vezDoJogador() === null, "a rodada acabou");
+});
+
+teste("Erro do jogador não gasta o turno", () => {
+  const g = new Guerreiro(1, "G"), m = new Mago(2, "M");
+  const b = new Duelo(g, m);
+  b.controlar(m);
+  b.proximaRodada();
+  m.recarregarEnergia(-100);
+  esperarErro(() => b.proximaRodada({ tipo: "habilidade", alvo: g }), EnergiaInsuficienteError);
+  esperar(b.vezDoJogador() === m, "ainda é a vez do jogador");
+});
+
+teste("Histórico de vida e estatísticas da luta", () => {
+  const g = new Guerreiro(1, "G"), m = new Mago(2, "M");
+  const b = new Duelo(g, m);
+  b.lutarAteOFim();
+  esperar(b.historicoVida(g).length === b.rodada + 1, `histórico: ${b.historicoVida(g).length} x ${b.rodada}`);
+  esperar(g.estatisticas.danoCausado + m.estatisticas.danoCausado > 0, "deveria anotar dano");
+});
+
+teste("Simulador devolve taxa de vitória para todas as classes", () => {
+  const { ranking } = simularBalanceamento(4);
+  esperar(ranking.length === Jogo.TIPOS.length, "uma linha por classe");
+  esperar(ranking.every(r => r.taxa >= 0 && r.taxa <= 1), "taxa entre 0 e 1");
+});
+
+teste("Conquistas: só devolve as novas", () => {
+  const g = new Guerreiro(1, "G");
+  const resumo = { modo: "duelo", ladoA: [g], ladoB: [], vencedores: [g], controlada: true, andaresVencidos: 0, campeao: null, maiorNivel: 1, itensEpicos: 0 };
+  const novas = novasConquistas(resumo, new Set(["primeira"]));
+  esperar(novas.some(c => c.id === "comandante") && !novas.some(c => c.id === "primeira"), "deveria ignorar as já obtidas");
+  esperar(CONQUISTAS.length >= 10, "pelo menos 10 conquistas");
 });
 
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);

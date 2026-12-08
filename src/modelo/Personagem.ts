@@ -1,6 +1,41 @@
-import { EnergiaInsuficienteError, JogadorDerrotadoError, EquipamentoInvalidoError } from "./Erros.js";
+import {
+  EnergiaInsuficienteError, JogadorDerrotadoError, EquipamentoInvalidoError,
+  HabilidadeBloqueadaError, UltimateIndisponivelError,
+} from "./Erros.js";
 import { Efeito } from "./Efeitos.js";
 import { Equipavel, MAX_EQUIPAMENTOS } from "./Equipamento.js";
+import { multiplicadorVantagem } from "./Vantagens.js";
+
+// Bônus temporário de batalha (sinergias de equipe, andares da torre)
+export type Bonus = { ataque?: number; vida?: number; defesa?: number; velocidade?: number };
+
+// Números da luta, usados nas estatísticas e nas conquistas
+export type Estatisticas = {
+  danoCausado: number;
+  danoRecebido: number;
+  curaFeita: number;
+  curaRecebida: number;
+  criticos: number;
+  esquivas: number;
+  maiorGolpe: number;
+  esquivasSeguidas: number;
+  maxEsquivasSeguidas: number;
+  ultimates: number;
+};
+
+function novasEstatisticas(): Estatisticas {
+  return {
+    danoCausado: 0, danoRecebido: 0, curaFeita: 0, curaRecebida: 0, criticos: 0, esquivas: 0,
+    maiorGolpe: 0, esquivasSeguidas: 0, maxEsquivasSeguidas: 0, ultimates: 0,
+  };
+}
+
+// Modificadores que a arena aplica em quem luta nela
+export type ModificadoresArena = { multiplicadorCura: number; turnosExtraVeneno: number };
+
+export const CARGA_ULTIMATE = 100;
+export const VIDA_POR_NIVEL = 8;
+export const ATAQUE_POR_NIVEL = 2;
 
 export class Personagem {
   private _id: number;
@@ -8,17 +43,26 @@ export class Personagem {
   private _vida: number;
   private _vidaMaxima: number;
   private _ataque: number;
+  private _velocidade: number;
   private _energia: number;
   private _defendendo = false;
   private _efeitos: Efeito[] = [];
   private _equipamentos: Equipavel[] = [];
+  private _bonus: Required<Bonus> = { ataque: 0, vida: 0, defesa: 0, velocidade: 0 };
+  private _nivel = 1;
+  private _xp = 0;
+  private _carga = 0;
+  private _ultimateUsada = false;
+  private _stats: Estatisticas = novasEstatisticas();
+  private _arena: ModificadoresArena = { multiplicadorCura: 1, turnosExtraVeneno: 0 };
 
-  constructor(id: number, nome: string, vida: number, ataque: number) {
+  constructor(id: number, nome: string, vida: number, ataque: number, velocidade = 5) {
     this._id = id;
     this._nome = nome;
     this._vida = vida;
     this._vidaMaxima = vida;
     this._ataque = ataque;
+    this._velocidade = velocidade;
     this._energia = 30;
   }
 
@@ -29,49 +73,143 @@ export class Personagem {
   get defendendo(): boolean { return this._defendendo; }
   get efeitos(): Efeito[] { return this._efeitos; }
   get equipamentos(): Equipavel[] { return this._equipamentos; }
+  get nivel(): number { return this._nivel; }
+  get xp(): number { return this._xp; }
+  get xpParaProximoNivel(): number { return this._nivel * 100; }
+  get carga(): number { return this._carga; }
+  get ultimateUsada(): boolean { return this._ultimateUsada; }
+  get ultimatePronta(): boolean { return this._carga >= CARGA_ULTIMATE && !this._ultimateUsada; }
+  get estatisticas(): Estatisticas { return this._stats; }
 
-  // Os atributos somam os bônus dos equipamentos
+  // Os atributos somam os bônus dos equipamentos e da batalha
   get vidaMaxima(): number {
-    let total = this._vidaMaxima;
+    let total = this._vidaMaxima + this._bonus.vida;
     for (const item of this._equipamentos) total += item.bonusVida;
     return total;
   }
 
   get ataque(): number {
-    let total = this._ataque;
+    let total = this._ataque + this._bonus.ataque;
     for (const item of this._equipamentos) total += item.bonusAtaque;
     return total;
   }
 
   get defesa(): number {
-    let total = 0;
+    let total = this._bonus.defesa;
     for (const item of this._equipamentos) total += item.bonusDefesa;
+    return total;
+  }
+
+  get velocidade(): number {
+    let total = this._velocidade + this._bonus.velocidade;
+    for (const item of this._equipamentos) total += item.bonusVelocidade ?? 0;
+    for (const efeito of this._efeitos) total += efeito.modificadorVelocidade;
     return total;
   }
 
   get classe(): string { return "Personagem"; }
   get descricaoHabilidade(): string { return "Sem habilidade especial."; }
+  get descricaoUltimate(): string { return "Golpe supremo: 3x o ataque, uma vez por luta."; }
   get custoHabilidade(): number { return 10; }
   get habilidadeEmAliado(): boolean { return false; }
+  get silenciado(): boolean { return this._efeitos.some(e => e.impedeHabilidade); }
+
+  // A IA e a interface consultam antes de tentar a habilidade
+  podeUsarHabilidade(): boolean {
+    return this._energia >= this.custoHabilidade && !this.silenciado;
+  }
 
   // Cópia independente, para lutar sem alterar o personagem cadastrado
   clonar(): this {
     const copia = Object.assign(Object.create(Object.getPrototypeOf(this)), this);
     copia._efeitos = [];
     copia._equipamentos = [...this._equipamentos];
+    copia._bonus = { ...this._bonus };
+    copia._stats = novasEstatisticas();
+    copia._arena = { ...this._arena };
     return copia;
   }
 
   // Deixa pronto para uma nova batalha
   restaurar(): void {
+    this._bonus = { ataque: 0, vida: 0, defesa: 0, velocidade: 0 };
+    this._vida = this.vidaMaxima;
+    this._energia = 30;
+    this._defendendo = false;
+    this._efeitos = [];
+    this._carga = 0;
+    this._ultimateUsada = false;
+    this._stats = novasEstatisticas();
+    this._arena = { multiplicadorCura: 1, turnosExtraVeneno: 0 };
+  }
+
+  // Volta à vida cheia entre lutas (torneio), mantendo as estatísticas
+  recuperarTudo(): void {
     this._vida = this.vidaMaxima;
     this._energia = 30;
     this._defendendo = false;
     this._efeitos = [];
   }
 
+  receberBonus(bonus: Bonus): void {
+    this._bonus.ataque += bonus.ataque ?? 0;
+    this._bonus.vida += bonus.vida ?? 0;
+    this._bonus.defesa += bonus.defesa ?? 0;
+    this._bonus.velocidade += bonus.velocidade ?? 0;
+    this._vida = this.vidaMaxima;
+  }
+
+  definirArena(modificadores: ModificadoresArena): void {
+    this._arena = { ...modificadores };
+  }
+
   estaVivo(): boolean {
     return this._vida > 0;
+  }
+
+  // ---------- Progressão ----------
+
+  // Devolve quantos níveis subiu
+  ganharXp(quantia: number): number {
+    let niveis = 0;
+    this._xp += Math.max(0, Math.floor(quantia));
+    while (this._xp >= this.xpParaProximoNivel) {
+      this._xp -= this.xpParaProximoNivel;
+      this.subirNivel();
+      niveis++;
+    }
+    return niveis;
+  }
+
+  subirNivel(): void {
+    this._nivel++;
+    this._vidaMaxima += VIDA_POR_NIVEL;
+    this._ataque += ATAQUE_POR_NIVEL;
+    this._vida = this.vidaMaxima;
+  }
+
+  // Usado ao carregar um personagem salvo
+  definirProgresso(nivel: number, xp: number): void {
+    while (this._nivel < nivel) this.subirNivel();
+    this._xp = Math.max(0, xp);
+  }
+
+  // ---------- Dano e cura ----------
+
+  // Todo golpe passa por aqui: vantagem de classe, fúria, reflexo e estatísticas
+  protected causarDano(alvo: Personagem, valor: number, critico = false): number {
+    let bruto = valor * multiplicadorVantagem(this.classe, alvo.classe);
+    for (const efeito of this._efeitos) bruto *= efeito.multiplicadorDano;
+    const dano = alvo.receberDano(Math.round(bruto));
+    this._stats.danoCausado += dano;
+    if (dano > this._stats.maiorGolpe) this._stats.maiorGolpe = dano;
+    if (critico) this._stats.criticos++;
+    this.carregar(Math.floor(dano / 2));
+    let fracao = 0;
+    for (const efeito of alvo.efeitos) fracao = Math.max(fracao, efeito.fracaoRefletida);
+    const refletido = Math.floor(dano * fracao);
+    if (refletido > 0 && this.estaVivo()) this.perderVida(refletido);
+    return dano;
   }
 
   // Dano de golpe: desconta a defesa, a postura de defesa e o escudo
@@ -83,22 +221,43 @@ export class Personagem {
       valor = efeito.absorver(valor);
     }
     this.removerEfeitosAcabados();
+    this._stats.esquivasSeguidas = 0;
     return this.perderVida(valor);
+  }
+
+  // Esquivas são anotadas por quem esquiva (Ninja)
+  protected registrarEsquiva(): void {
+    this._stats.esquivas++;
+    this._stats.esquivasSeguidas++;
+    if (this._stats.esquivasSeguidas > this._stats.maxEsquivasSeguidas) {
+      this._stats.maxEsquivasSeguidas = this._stats.esquivasSeguidas;
+    }
   }
 
   // Dano direto (veneno, queimadura): ignora defesa e escudo
   perderVida(valor: number): number {
     if (valor > this._vida) valor = this._vida;
     this._vida -= valor;
+    this._stats.danoRecebido += valor;
+    this.carregar(valor);
     return valor;
   }
 
   curar(valor: number): number {
     if (!this.estaVivo()) return 0;
+    valor = Math.round(valor * this._arena.multiplicadorCura);
     const falta = this.vidaMaxima - this._vida;
     if (valor > falta) valor = falta;
     this._vida += valor;
+    this._stats.curaRecebida += valor;
     return valor;
+  }
+
+  // Cura em outro personagem, contando para quem curou
+  protected curarAliado(aliado: Personagem, valor: number): number {
+    const curado = aliado.curar(valor);
+    this._stats.curaFeita += curado;
+    return curado;
   }
 
   recarregarEnergia(valor: number): void {
@@ -107,7 +266,15 @@ export class Personagem {
     if (this._energia < 0) this._energia = 0;
   }
 
+  private carregar(valor: number): void {
+    if (this._ultimateUsada) return;
+    this._carga = Math.min(CARGA_ULTIMATE, this._carga + valor);
+  }
+
+  // ---------- Efeitos ----------
+
   adicionarEfeito(efeito: Efeito): void {
+    if (efeito.nome === "Veneno" && this._arena.turnosExtraVeneno) efeito.prolongar(this._arena.turnosExtraVeneno);
     // o mesmo efeito não acumula: o novo substitui o antigo
     this._efeitos = this._efeitos.filter(e => e.nome !== efeito.nome);
     this._efeitos.push(efeito);
@@ -137,6 +304,8 @@ export class Personagem {
     return { mensagens, podeAgir };
   }
 
+  // ---------- Ações ----------
+
   atacar(alvo: Personagem): string {
     this.verificarSeVivo();
     this.recarregarEnergia(10);
@@ -145,13 +314,16 @@ export class Personagem {
 
   // O golpe do ataque normal: classes filhas podem mudar o dano (ex.: crítico do Arqueiro)
   protected golpear(alvo: Personagem): string {
-    const dano = alvo.receberDano(this.ataque);
+    const dano = this.causarDano(alvo, this.ataque);
     return `${this.nome} atacou ${alvo.nome} e causou ${dano} de dano.`;
   }
 
   // Gasta energia e chama o efeito, que cada classe filha sobrescreve
   usarHabilidade(alvo: Personagem): string {
     this.verificarSeVivo();
+    if (this.silenciado) {
+      throw new HabilidadeBloqueadaError(this.nome);
+    }
     if (this._energia < this.custoHabilidade) {
       throw new EnergiaInsuficienteError(this.nome, this.custoHabilidade);
     }
@@ -161,6 +333,23 @@ export class Personagem {
 
   protected efeitoHabilidade(alvo: Personagem): string {
     return this.atacar(alvo);
+  }
+
+  // Golpe que carrega com o dano causado e recebido; uma vez por luta
+  usarUltimate(alvo: Personagem): string {
+    this.verificarSeVivo();
+    if (!this.ultimatePronta) {
+      throw new UltimateIndisponivelError(this.nome);
+    }
+    this._ultimateUsada = true;
+    this._carga = 0;
+    this._stats.ultimates++;
+    return this.efeitoUltimate(alvo);
+  }
+
+  protected efeitoUltimate(alvo: Personagem): string {
+    const dano = this.causarDano(alvo, this.ataque * 3);
+    return `${this.nome} soltou o GOLPE SUPREMO em ${alvo.nome}: ${dano} de dano!`;
   }
 
   // Recebe metade do dano até o próximo turno e recupera energia

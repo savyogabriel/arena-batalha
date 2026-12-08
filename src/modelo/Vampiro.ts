@@ -1,12 +1,13 @@
 import { Personagem } from "./Personagem.js";
+import { Furia } from "./Efeitos.js";
 
 export class Vampiro extends Personagem {
   constructor(id: number, nome: string) {
-    super(id, nome, 100, 12);
+    super(id, nome, 100, 12, 7);
   }
 
   get classe(): string { return "Vampiro"; }
-  get descricaoHabilidade(): string { return "Mordida: 1,5x o ataque. Sempre recupera metade do dano que causa."; }
+  get descricaoHabilidade(): string { return "Mordida: 1,5x o ataque; abaixo de metade da vida entra em fúria. Sempre recupera metade do dano que causa."; }
   get custoHabilidade(): number { return 15; }
 
   // Recupera metade do dano causado (arredondada para baixo), sem passar da vida máxima
@@ -22,7 +23,13 @@ export class Vampiro extends Personagem {
   }
 
   protected efeitoHabilidade(alvo: Personagem): string {
-    const dano = alvo.receberDano(Math.round(this.ataque * 1.5));
-    return `${this.nome} mordeu ${alvo.nome} e causou ${dano} de dano.` + this.sugar(dano);
+    const dano = this.causarDano(alvo, Math.round(this.ataque * 1.5));
+    let mensagem = `${this.nome} mordeu ${alvo.nome} e causou ${dano} de dano.` + this.sugar(dano);
+    // o gosto de sangue enfurece quando está ferido
+    if (this.vida < this.vidaMaxima / 2) {
+      this.adicionarEfeito(new Furia(2));
+      mensagem += ` ${this.nome} entrou em fúria!`;
+    }
+    return mensagem;
   }
 }

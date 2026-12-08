@@ -2,7 +2,7 @@ import { Personagem } from "./Personagem.js";
 import { Veneno } from "./Efeitos.js";
 export class Ninja extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 85, 13);
+        super(id, nome, 85, 13, 9);
         this._chanceEsquiva = 0.25;
     }
     get chanceEsquiva() { return this._chanceEsquiva; }
@@ -12,13 +12,14 @@ export class Ninja extends Personagem {
     get custoHabilidade() { return 20; }
     receberDano(dano) {
         if (Math.random() < this._chanceEsquiva) {
+            this.registrarEsquiva();
             return 0; // desviou
         }
         return super.receberDano(dano);
     }
     efeitoHabilidade(alvo) {
-        const dano1 = alvo.receberDano(this.ataque);
-        const dano2 = alvo.receberDano(this.ataque);
+        const dano1 = this.causarDano(alvo, this.ataque);
+        const dano2 = this.causarDano(alvo, this.ataque);
         if (alvo.estaVivo())
             alvo.adicionarEfeito(new Veneno(3, 4));
         return `${this.nome} atacou ${alvo.nome} duas vezes nas sombras: ${dano1} + ${dano2} de dano, e envenenou.`;

@@ -13,6 +13,13 @@ export abstract class Efeito {
   abstract get icone(): string;
   abstract get descricao(): string;
   get impedeAcao(): boolean { return false; }
+  get impedeHabilidade(): boolean { return false; }
+  get modificadorVelocidade(): number { return 0; }
+  get multiplicadorDano(): number { return 1; }
+  get fracaoRefletida(): number { return 0; }
+
+  // Turnos extras (ex.: a arena do pântano faz o veneno durar mais)
+  prolongar(turnos: number): void { this._turnos += turnos; }
 
   // Chamado no início do turno de quem carrega o efeito
   aplicarNoTurno(_portador: Personagem): string | null { return null; }
@@ -74,4 +81,55 @@ export class Escudo extends Efeito {
     this._resto -= dano;
     return 0;
   }
+}
+
+// Dano por turno que piora a cada turno
+export class Sangramento extends Efeito {
+  private _dano: number;
+  constructor(turnos = 3, dano = 3) { super(turnos); this._dano = dano; }
+  get nome(): string { return "Sangramento"; }
+  get icone(): string { return "🩸"; }
+  get descricao(): string { return `Perde ${this._dano} de vida por turno, e o sangramento aumenta.`; }
+  aplicarNoTurno(p: Personagem): string {
+    const perdido = p.perderVida(this._dano);
+    this._dano += 2;
+    return `${p.nome} sangra e perde ${perdido} de vida.`;
+  }
+}
+
+// Reduz a velocidade: age mais tarde na rodada
+export class Lentidao extends Efeito {
+  constructor(turnos = 2) { super(turnos); }
+  get nome(): string { return "Lentidão"; }
+  get icone(): string { return "🐌"; }
+  get descricao(): string { return "Velocidade reduzida em 4: age por último."; }
+  get modificadorVelocidade(): number { return -4; }
+}
+
+// Bate mais forte, mas apanha mais
+export class Furia extends Efeito {
+  constructor(turnos = 2) { super(turnos); }
+  get nome(): string { return "Fúria"; }
+  get icone(): string { return "😡"; }
+  get descricao(): string { return "Causa 30% a mais de dano e recebe 20% a mais."; }
+  get multiplicadorDano(): number { return 1.3; }
+  absorver(dano: number): number { return Math.round(dano * 1.2); }
+}
+
+// Impede a habilidade especial
+export class Silencio extends Efeito {
+  constructor(turnos = 2) { super(turnos); }
+  get nome(): string { return "Silêncio"; }
+  get icone(): string { return "🔇"; }
+  get descricao(): string { return "Não pode usar a habilidade especial."; }
+  get impedeHabilidade(): boolean { return true; }
+}
+
+// Devolve parte do dano recebido a quem atacou
+export class Reflexo extends Efeito {
+  constructor(turnos = 2) { super(turnos); }
+  get nome(): string { return "Reflexo"; }
+  get icone(): string { return "🪞"; }
+  get descricao(): string { return "Devolve 30% do dano de cada golpe recebido."; }
+  get fracaoRefletida(): number { return 0.3; }
 }

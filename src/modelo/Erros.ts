@@ -46,3 +46,24 @@ export class EquipamentoInvalidoError extends Error {
     this.name = "EquipamentoInvalidoError";
   }
 }
+
+export class SaldoInsuficienteError extends Error {
+  constructor(preco: number, saldo: number) {
+    super(`O item custa ${preco} moedas e você tem ${saldo}.`);
+    this.name = "SaldoInsuficienteError";
+  }
+}
+
+export class HabilidadeBloqueadaError extends Error {
+  constructor(nome: string) {
+    super(`${nome} está silenciado e não pode usar a habilidade.`);
+    this.name = "HabilidadeBloqueadaError";
+  }
+}
+
+export class UltimateIndisponivelError extends Error {
+  constructor(nome: string) {
+    super(`A ultimate de ${nome} ainda não está carregada (ou já foi usada nesta luta).`);
+    this.name = "UltimateIndisponivelError";
+  }
+}

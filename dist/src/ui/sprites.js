@@ -7,7 +7,7 @@ export const OPCOES = {
     corRoupa: { vermelho: "#b8312f", azul: "#2f5fb8", verde: "#2f8f4a", roxo: "#6a3fa0", preto: "#2a2a33", cinza: "#8a8a99", dourado: "#c99a2e", branco: "#e0e0e0" },
 };
 export const CAMPOS = ["pele", "cabelo", "corCabelo", "roupa", "corRoupa"];
-// Só em memória: perde-se ao recarregar a página
+// Salvas no navegador junto com o cadastro (ver salvamento.ts)
 export const aparencias = new Map([
     [1, { pele: "media", cabelo: "curto", corCabelo: "castanho", roupa: "armadura", corRoupa: "cinza" }],
     [2, { pele: "clara", cabelo: "longo", corCabelo: "branco", roupa: "manto", corRoupa: "azul" }],
@@ -187,6 +187,15 @@ function paraURL(g) {
     }
     return canvas.toDataURL();
 }
+// Inimigos gerados (IDs negativos, como os da torre) ganham um visual fixo derivado do ID
+function aparenciaGerada(id) {
+    const a = {};
+    CAMPOS.forEach((campo, i) => {
+        const opcoes = Object.keys(OPCOES[campo]);
+        a[campo] = opcoes[(Math.abs(id) * 7 + i * 3) % opcoes.length];
+    });
+    return a;
+}
 export function aparenciaDe(id) {
-    return aparencias.get(id) ?? APARENCIA_PADRAO;
+    return aparencias.get(id) ?? (id < 0 ? aparenciaGerada(id) : APARENCIA_PADRAO);
 }

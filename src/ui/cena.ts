@@ -2,6 +2,16 @@
 import { Personagem } from "../modelo/Personagem.js";
 import { Evento } from "./eventos.js";
 import { aparenciaDe, spriteURL, armaURL } from "./sprites.js";
+import { tocarSom } from "./som.js";
+
+// 1 = normal, 2 = duas vezes mais rápido...
+let velocidade = 1;
+export function definirVelocidade(fator: number): void { velocidade = fator; }
+
+function comVelocidade(a: Animation): Animation {
+  a.playbackRate = velocidade;
+  return a;
+}
 
 function esc(texto: string): string {
   return texto.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -53,9 +63,10 @@ function lutadorDe(p: Personagem): HTMLElement | null {
   return palco?.querySelector<HTMLElement>(`.lutador[data-id="${p.id}"]`) ?? null;
 }
 
-export function montarCena(container: HTMLElement, ladoA: Personagem[], ladoB: Personagem[]): void {
+export function montarCena(container: HTMLElement, ladoA: Personagem[], ladoB: Personagem[], tema = "coliseu"): void {
   pularCena();
   palco = container;
+  container.dataset.tema = tema;
   container.style.backgroundImage = `url(${desenharFundo()})`;
   container.innerHTML = "";
   vidaExibida.clear();
@@ -64,7 +75,9 @@ export function montarCena(container: HTMLElement, ladoA: Personagem[], ladoB: P
       const el = document.createElement("div");
       el.className = `lutador ${classe}`;
       el.dataset.id = String(p.id);
-      const x = 14 + i * 9; // % a partir da borda do lado
+      el.dataset.max = String(p.vidaMaxima);
+      const passo = Math.min(9, 32 / Math.max(1, lado.length - 1)); // muitos lutadores: ficam mais juntos
+      const x = 8 + i * passo; // % a partir da borda do lado
       el.style[classe === "lado-a" ? "left" : "right"] = `${x}%`;
       el.style.bottom = i % 2 === 0 ? "12px" : "36px";
       el.style.zIndex = i % 2 === 0 ? "2" : "1";
@@ -115,7 +128,7 @@ let sinalAtual: Sinal | null = null;
 function espera(ms: number, sinal: Sinal): Promise<void> {
   return new Promise(resolve => {
     if (sinal.cancelado) return resolve();
-    const t = setTimeout(resolve, ms);
+    const t = setTimeout(resolve, ms / velocidade);
     sinal.quandoCancelar(() => { clearTimeout(t); resolve(); });
   });
 }
@@ -148,7 +161,7 @@ function armaDe(el: HTMLElement): HTMLElement | null {
 
 function animar(el: Element | null, quadros: Keyframe[], ms: number, passos: number, manter = false): Animation | null {
   if (!el) return null;
-  return el.animate(quadros, { duration: ms, easing: `steps(${passos})`, fill: manter ? "forwards" : "none" });
+  return comVelocidade(el.animate(quadros, { duration: ms, easing: `steps(${passos})`, fill: manter ? "forwards" : "none" }));
 }
 
 function efeito(classe: string, x: number, y: number): HTMLElement {
@@ -162,7 +175,7 @@ function efeito(classe: string, x: number, y: number): HTMLElement {
 
 function efeitoAnimado(classe: string, p: Ponto, quadros: Keyframe[], ms: number, passos: number): HTMLElement {
   const el = efeito(classe, p.x, p.y);
-  el.animate(quadros, { duration: ms, easing: `steps(${passos})`, fill: "forwards" })
+  comVelocidade(el.animate(quadros, { duration: ms, easing: `steps(${passos})`, fill: "forwards" }))
     .finished.catch(() => {}).finally(() => el.remove());
   return el;
 }
@@ -228,20 +241,20 @@ function numero(alvo: HTMLElement, texto: string, classe: string): void {
   n.className = `fx numero ${classe}`;
   n.textContent = texto;
   alvo.appendChild(n);
-  n.animate([
+  comVelocidade(n.animate([
     { transform: "translate(-50%, 0)", opacity: 1 },
     { transform: "translate(-50%, -16px)", opacity: 1, offset: 0.6 },
     { transform: "translate(-50%, -28px)", opacity: 0 },
-  ], { duration: 800, easing: "steps(6)" }).finished.catch(() => {}).finally(() => n.remove());
+  ], { duration: 800, easing: "steps(6)" })).finished.catch(() => {}).finally(() => n.remove());
 }
 
 async function viajar(classe: string, de: Ponto, para: Ponto, ms: number, sinal: Sinal, rastro = ""): Promise<void> {
   const ang = Math.round(Math.atan2(para.y - de.y, para.x - de.x) * 180 / Math.PI);
   const p = efeito(classe, de.x, de.y);
-  p.animate([
+  comVelocidade(p.animate([
     { transform: `translate(0,0) rotate(${ang}deg)` },
     { transform: `translate(${para.x - de.x}px,${para.y - de.y}px) rotate(${ang}deg)` },
-  ], { duration: ms, easing: `steps(${Math.max(4, Math.round(ms / 40))})`, fill: "forwards" });
+  ], { duration: ms, easing: `steps(${Math.max(4, Math.round(ms / 40))})`, fill: "forwards" }));
   if (rastro) {
     const passos = Math.round(ms / 50);
     for (let i = 1; i < passos && !sinal.cancelado; i++) {
@@ -283,6 +296,7 @@ function aplicar(e: Evento): void {
   const el = lutadorDe(e.alvo);
   if (!el) return;
   if (e.tipo === "efeito") {
+    tocarSom("efeito");
     numero(el, `${e.icone} ${e.nome}`, "efeito");
     return;
   }
@@ -290,6 +304,7 @@ function aplicar(e: Evento): void {
   if (e.tipo === "cura") {
     if (e.valor === 0) return;
     mostrarVida(e.alvo, Math.min(e.alvo.vidaMaxima, atual + e.valor));
+    tocarSom("cura");
     numero(el, `+${e.valor}`, "cura");
     return;
   }
@@ -298,23 +313,25 @@ function aplicar(e: Evento): void {
     if (e.valor === 0) return;
     mostrarVida(e.alvo, Math.max(0, atual - e.valor));
     numero(el, `-${e.valor}`, "veneno");
-    if (!e.vivo) el.classList.add("caido");
+    if (!e.vivo) { el.classList.add("caido"); tocarSom("queda"); }
     return;
   }
   if (e.valor === 0) {
     numero(el, "ESQUIVA", "esquiva");
+    tocarSom("esquiva");
     animar(el, [{ transform: "translateX(0)" }, { transform: "translateX(-14px)" }, { transform: "translateX(0)" }], 220, 3);
     return;
   }
   mostrarVida(e.alvo, Math.max(0, atual - e.valor));
   numero(el, `-${e.valor}`, "dano");
+  tocarSom("golpe");
   faiscas(centro(el), "#ffe08a");
   animar(corpoDe(el), [{ filter: "brightness(3)" }, { filter: "brightness(3)", offset: 0.4 }, { filter: "none" }], 160, 2);
   animar(el, [
     { transform: "translateX(0)" }, { transform: "translateX(-4px)" },
     { transform: "translateX(4px)" }, { transform: "translateX(0)" },
   ], 180, 4);
-  if (!e.vivo) el.classList.add("caido");
+  if (!e.vivo) { el.classList.add("caido"); tocarSom("queda"); }
 }
 
 type Acao = Extract<Evento, { tipo: "acao" }>;
@@ -516,8 +533,39 @@ const maldicao: Golpe = async (a, b, efeitos, s) => {
   await espera(200, s);
 };
 
+const golpeSupremo: Golpe = async (a, b, efeitos, s) => {
+  faixa("GOLPE SUPREMO!");
+  tocarSom("ultimate");
+  const origem = centro(a);
+  for (let i = 0; i < 3 && !s.cancelado; i++) {
+    concentrar(origem, i % 2 ? "#ffffff" : "#f0b847", 40 - i * 10);
+    await espera(140, s);
+  }
+  const voltar = await avancar(a, b, 260, s, false, 40);
+  const c = centro(b);
+  clarao("#ffffff");
+  tremerPalco(9);
+  corte(c, 45, "#f0b847");
+  corte(c, -45, "#f0b847");
+  faiscas(c, "#f0b847", 16, 48, 6);
+  efeitos.forEach(aplicar);
+  await espera(300, s);
+  await voltar();
+};
+
+const terremoto: Golpe = async (a, b, efeitos, s) => {
+  faixa("Terremoto!");
+  animar(a, [{ transform: "translateY(0)" }, { transform: "translateY(-24px)" }, { transform: "translateY(0)" }], 320, 4);
+  await espera(320, s);
+  tremerPalco(10);
+  faiscas(centro(b), "#8a6a4a", 12, 40, 6);
+  efeitos.forEach(aplicar);
+  await espera(300, s);
+};
+
 function golpeDe(classe: string, especial: boolean): Golpe {
   switch (classe) {
+    case "Chefe": return especial ? terremoto : golpePesado;
     case "Guerreiro": return especial ? golpePesado : corpoACorpo;
     case "Ninja": return especial ? sombra : corpoACorpo;
     case "Vampiro": return especial ? mordida : ataqueVampiro;
@@ -546,14 +594,33 @@ async function tocarGrupo(g: Grupo, sinal: Sinal): Promise<void> {
     await espera(400, sinal);
     return;
   }
-  const { autor, alvo, especial } = g.acao;
+  const { autor, alvo, especial, ultimate } = g.acao;
   const elAutor = lutadorDe(autor), elAlvo = lutadorDe(alvo);
   if (!elAutor || !elAlvo) {
     g.efeitos.forEach(aplicar);
     return;
   }
-  await golpeDe(autor.classe, especial)(elAutor, elAlvo, g.efeitos, sinal);
+  const golpe = ultimate ? golpeSupremo : golpeDe(autor.classe, especial);
+  await golpe(elAutor, elAlvo, g.efeitos, sinal);
   await espera(180, sinal);
+}
+
+// Replay: volta as barras e os lutadores ao estado do começo da luta
+export function prepararReplay(vidas: Map<number, number>): void {
+  pularCena();
+  if (!palco) return;
+  for (const [id, vida] of vidas) {
+    const el = palco.querySelector<HTMLElement>(`.lutador[data-id="${id}"]`);
+    el?.classList.remove("caido", "vencedor");
+    vidaExibida.set(id, vida);
+    const barra = el?.querySelector<HTMLElement>(".lutador-vida div");
+    const max = Number(el?.dataset.max ?? vida) || 1;
+    if (barra) barra.style.width = `${(vida / max) * 100}%`;
+  }
+}
+
+export function anunciar(texto: string): void {
+  if (palco) faixa(texto);
 }
 
 // aoTerminar é chamado também quando a cena é pulada

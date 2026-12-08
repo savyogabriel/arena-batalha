@@ -1,23 +1,26 @@
 import { Personagem } from "./Personagem.js";
+import { Sangramento } from "./Efeitos.js";
 export class Arqueiro extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 90, 14);
+        super(id, nome, 90, 14, 8);
         this._chanceCritico = 0.3;
     }
     get chanceCritico() { return this._chanceCritico; }
     set chanceCritico(valor) { this._chanceCritico = valor; }
     get classe() { return "Arqueiro"; }
-    get descricaoHabilidade() { return "Chuva de flechas: 2x o ataque. Ataques normais têm 30% de chance de crítico (dano dobrado)."; }
+    get descricaoHabilidade() { return "Chuva de flechas: 2x o ataque e causa sangramento. Ataques normais têm 30% de chance de crítico (dano dobrado)."; }
     get custoHabilidade() { return 15; }
     golpear(alvo) {
         if (Math.random() < this._chanceCritico) {
-            const dano = alvo.receberDano(this.ataque * 2);
+            const dano = this.causarDano(alvo, this.ataque * 2, true);
             return `${this.nome} acertou um CRÍTICO em ${alvo.nome} e causou ${dano} de dano!`;
         }
         return super.golpear(alvo);
     }
     efeitoHabilidade(alvo) {
-        const dano = alvo.receberDano(this.ataque * 2);
-        return `${this.nome} disparou uma chuva de flechas em ${alvo.nome} e causou ${dano} de dano.`;
+        const dano = this.causarDano(alvo, this.ataque * 2);
+        if (alvo.estaVivo())
+            alvo.adicionarEfeito(new Sangramento());
+        return `${this.nome} disparou uma chuva de flechas em ${alvo.nome} e causou ${dano} de dano. ${alvo.nome} está sangrando.`;
     }
 }

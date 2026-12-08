@@ -5,7 +5,7 @@ export class Ninja extends Personagem {
   private _chanceEsquiva: number = 0.25;
 
   constructor(id: number, nome: string) {
-    super(id, nome, 85, 13);
+    super(id, nome, 85, 13, 9);
   }
 
   get chanceEsquiva(): number { return this._chanceEsquiva; }
@@ -17,14 +17,15 @@ export class Ninja extends Personagem {
 
   receberDano(dano: number): number {
     if (Math.random() < this._chanceEsquiva) {
+      this.registrarEsquiva();
       return 0; // desviou
     }
     return super.receberDano(dano);
   }
 
   protected efeitoHabilidade(alvo: Personagem): string {
-    const dano1 = alvo.receberDano(this.ataque);
-    const dano2 = alvo.receberDano(this.ataque);
+    const dano1 = this.causarDano(alvo, this.ataque);
+    const dano2 = this.causarDano(alvo, this.ataque);
     if (alvo.estaVivo()) alvo.adicionarEfeito(new Veneno(3, 4));
     return `${this.nome} atacou ${alvo.nome} duas vezes nas sombras: ${dano1} + ${dano2} de dano, e envenenou.`;
   }

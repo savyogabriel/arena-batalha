@@ -1,0 +1,101 @@
+// Efeitos sonoros e trilha 8-bit sintetizados com Web Audio: nenhum arquivo de áudio.
+let ctx: AudioContext | null = null;
+let somLigado = localStorage.getItem("som") !== "0";
+let musicaLigada = localStorage.getItem("musica") === "1";
+let timerMusica: number | null = null;
+
+function audio(): AudioContext | null {
+  if (!somLigado && !musicaLigada) return null;
+  if (!ctx) {
+    try { ctx = new AudioContext(); } catch { return null; }
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+
+function nota(freq: number, inicio: number, dur: number, tipo: OscillatorType = "square", volume = 0.06, deslizarPara?: number): void {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime + inicio;
+  const osc = c.createOscillator();
+  const ganho = c.createGain();
+  osc.type = tipo;
+  osc.frequency.setValueAtTime(freq, t);
+  if (deslizarPara) osc.frequency.exponentialRampToValueAtTime(deslizarPara, t + dur);
+  ganho.gain.setValueAtTime(volume, t);
+  ganho.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(ganho).connect(c.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+function ruido(dur: number, volume = 0.08): void {
+  const c = audio();
+  if (!c) return;
+  const buffer = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+  const dados = buffer.getChannelData(0);
+  for (let i = 0; i < dados.length; i++) dados[i] = (Math.random() * 2 - 1) * (1 - i / dados.length);
+  const fonte = c.createBufferSource();
+  const ganho = c.createGain();
+  ganho.gain.value = volume;
+  fonte.buffer = buffer;
+  fonte.connect(ganho).connect(c.destination);
+  fonte.start();
+}
+
+export type Som = "golpe" | "critico" | "esquiva" | "cura" | "efeito" | "queda" | "vitoria" | "derrota" | "ultimate" | "clique";
+
+export function tocarSom(som: Som): void {
+  if (!somLigado) return;
+  switch (som) {
+    case "golpe": ruido(0.08); nota(180, 0, 0.08, "square", 0.05, 90); break;
+    case "critico": ruido(0.12, 0.1); nota(660, 0, 0.06); nota(880, 0.06, 0.1); break;
+    case "esquiva": nota(500, 0, 0.12, "triangle", 0.05, 1200); break;
+    case "cura": [523, 659, 784].forEach((f, i) => nota(f, i * 0.07, 0.12, "triangle", 0.05)); break;
+    case "efeito": nota(330, 0, 0.1, "sawtooth", 0.03, 220); break;
+    case "queda": nota(300, 0, 0.4, "square", 0.05, 60); break;
+    case "ultimate": ruido(0.3, 0.1); [262, 392, 523, 784].forEach((f, i) => nota(f, i * 0.05, 0.2, "sawtooth", 0.04)); break;
+    case "vitoria": [523, 659, 784, 1047, 784, 1047].forEach((f, i) => nota(f, i * 0.12, 0.16)); break;
+    case "derrota": [392, 349, 311, 262].forEach((f, i) => nota(f, i * 0.18, 0.22, "triangle")); break;
+    case "clique": nota(800, 0, 0.03, "square", 0.03); break;
+  }
+}
+
+// Trilha: arpejo em loop, 4 compassos
+const TRILHA = [220, 262, 330, 262, 196, 247, 294, 247, 175, 220, 262, 220, 196, 247, 294, 392];
+
+function tocarCompasso(passo: number): void {
+  const base = TRILHA[passo % TRILHA.length];
+  nota(base, 0, 0.18, "triangle", 0.035);
+  if (passo % 4 === 0) nota(base / 2, 0, 0.4, "square", 0.02);
+}
+
+function atualizarMusica(): void {
+  if (timerMusica !== null) { clearInterval(timerMusica); timerMusica = null; }
+  if (!musicaLigada) return;
+  let passo = 0;
+  timerMusica = window.setInterval(() => tocarCompasso(passo++), 220);
+}
+
+export function somAtivo(): boolean { return somLigado; }
+export function musicaAtiva(): boolean { return musicaLigada; }
+
+export function alternarSom(): boolean {
+  somLigado = !somLigado;
+  localStorage.setItem("som", somLigado ? "1" : "0");
+  if (somLigado) tocarSom("clique");
+  return somLigado;
+}
+
+export function alternarMusica(): boolean {
+  musicaLigada = !musicaLigada;
+  localStorage.setItem("musica", musicaLigada ? "1" : "0");
+  atualizarMusica();
+  return musicaLigada;
+}
+
+// O navegador só deixa tocar som depois de um clique: a música começa no primeiro clique
+export function iniciarAudioNoPrimeiroClique(): void {
+  const iniciar = () => { if (musicaLigada) atualizarMusica(); };
+  document.addEventListener("pointerdown", iniciar, { once: true });
+}

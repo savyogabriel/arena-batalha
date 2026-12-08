@@ -8,15 +8,16 @@ export function observar(p) {
     observados.add(p);
     const atacar = p.atacar.bind(p);
     const usarHabilidade = p.usarHabilidade.bind(p);
+    const usarUltimate = p.usarUltimate.bind(p);
     const defender = p.defender.bind(p);
     const receberDano = p.receberDano.bind(p);
     const perderVida = p.perderVida.bind(p);
     const curar = p.curar.bind(p);
     const adicionarEfeito = p.adicionarEfeito.bind(p);
-    const acao = (alvo, especial, executar) => {
+    const acao = (alvo, especial, executar, ultimate = false) => {
         const indice = gravacao?.length ?? 0;
         if (gravacao && profundidade === 0)
-            gravacao.push({ tipo: "acao", autor: p, alvo, especial });
+            gravacao.push({ tipo: "acao", autor: p, alvo, especial, ultimate });
         profundidade++;
         try {
             return executar();
@@ -31,6 +32,7 @@ export function observar(p) {
     };
     p.atacar = alvo => acao(alvo, false, () => atacar(alvo));
     p.usarHabilidade = alvo => acao(alvo, true, () => usarHabilidade(alvo));
+    p.usarUltimate = alvo => acao(alvo, true, () => usarUltimate(alvo), true);
     p.defender = () => {
         const msg = defender();
         gravacao?.push({ tipo: "defesa", autor: p });

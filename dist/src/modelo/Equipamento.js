@@ -1,9 +1,12 @@
 export class Equipamento {
-    constructor(nome, bonusAtaque = 0, bonusVida = 0, bonusDefesa = 0) {
+    constructor(nome, bonusAtaque = 0, bonusVida = 0, bonusDefesa = 0, bonusVelocidade = 0, raridade = "comum", preco = 0) {
         this.nome = nome;
         this.bonusAtaque = bonusAtaque;
         this.bonusVida = bonusVida;
         this.bonusDefesa = bonusDefesa;
+        this.bonusVelocidade = bonusVelocidade;
+        this.raridade = raridade;
+        this.preco = preco;
     }
     descricao() {
         const partes = [];
@@ -13,6 +16,8 @@ export class Equipamento {
             partes.push(`+${this.bonusVida} vida`);
         if (this.bonusDefesa)
             partes.push(`+${this.bonusDefesa} defesa`);
+        if (this.bonusVelocidade)
+            partes.push(`+${this.bonusVelocidade} velocidade`);
         return partes.join(", ");
     }
 }
@@ -22,6 +27,12 @@ export const EQUIPAMENTOS = [
     new Equipamento("Amuleto de proteção", 0, 0, 3),
     new Equipamento("Elmo de ferro", 0, 15, 1),
     new Equipamento("Anel do poder", 2, 10),
+    // Raros e épicos: só na loja
+    new Equipamento("Botas aladas", 0, 0, 0, 4, "raro", 60),
+    new Equipamento("Manto arcano", 0, 10, 3, 0, "raro", 70),
+    new Equipamento("Machado rúnico", 6, 0, 0, -1, "raro", 80),
+    new Equipamento("Lâmina vampírica", 8, 10, 0, 0, "épico", 150),
+    new Equipamento("Coroa do rei antigo", 3, 25, 2, 1, "épico", 180),
 ];
 export const MAX_EQUIPAMENTOS = 2;
 export function equipamentoPorNome(nome) {

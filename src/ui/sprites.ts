@@ -19,7 +19,7 @@ export type Aparencia = {
 export type CampoAparencia = keyof Aparencia;
 export const CAMPOS: CampoAparencia[] = ["pele", "cabelo", "corCabelo", "roupa", "corRoupa"];
 
-// Só em memória: perde-se ao recarregar a página
+// Salvas no navegador junto com o cadastro (ver salvamento.ts)
 export const aparencias = new Map<number, Aparencia>([
   [1, { pele: "media", cabelo: "curto", corCabelo: "castanho", roupa: "armadura", corRoupa: "cinza" }],
   [2, { pele: "clara", cabelo: "longo", corCabelo: "branco", roupa: "manto", corRoupa: "azul" }],
@@ -201,6 +201,16 @@ function paraURL(g: Grade): string {
   return canvas.toDataURL();
 }
 
+// Inimigos gerados (IDs negativos, como os da torre) ganham um visual fixo derivado do ID
+function aparenciaGerada(id: number): Aparencia {
+  const a = {} as { [campo: string]: string };
+  CAMPOS.forEach((campo, i) => {
+    const opcoes = Object.keys(OPCOES[campo]);
+    a[campo] = opcoes[(Math.abs(id) * 7 + i * 3) % opcoes.length];
+  });
+  return a as Aparencia;
+}
+
 export function aparenciaDe(id: number): Aparencia {
-  return aparencias.get(id) ?? APARENCIA_PADRAO;
+  return aparencias.get(id) ?? (id < 0 ? aparenciaGerada(id) : APARENCIA_PADRAO);
 }

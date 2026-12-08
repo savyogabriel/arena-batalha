@@ -2,7 +2,7 @@ import { Personagem } from "./Personagem.js";
 
 export class Curandeiro extends Personagem {
   constructor(id: number, nome: string) {
-    super(id, nome, 90, 8);
+    super(id, nome, 90, 8, 5);
   }
 
   get classe(): string { return "Curandeiro"; }
@@ -22,7 +22,7 @@ export class Curandeiro extends Personagem {
   }
 
   protected efeitoHabilidade(aliado: Personagem): string {
-    const curado = aliado.curar(30);
+    const curado = this.curarAliado(aliado, 30);
     return `${this.nome} curou ${aliado.nome} em ${curado} de vida.`;
   }
 }

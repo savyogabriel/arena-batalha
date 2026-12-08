@@ -19,7 +19,7 @@ function sortear(lista) {
     return lista[Math.floor(Math.random() * lista.length)];
 }
 function temEnergia(p) {
-    return p.energia >= p.custoHabilidade;
+    return p.podeUsarHabilidade();
 }
 // Ataca o mais fraco e usa a habilidade sempre que pode
 export class IAAgressiva {
@@ -28,6 +28,8 @@ export class IAAgressiva {
     }
     decidir(p, aliados, inimigos) {
         const alvo = maisFraco(inimigos);
+        if (p.ultimatePronta)
+            return { tipo: "ultimate", alvo };
         if (p.habilidadeEmAliado) {
             const apoio = p.alvoDeApoio(aliados);
             if (apoio && temEnergia(p))
@@ -46,6 +48,8 @@ export class IADefensiva {
     }
     decidir(p, aliados, inimigos) {
         const alvo = maisForte(inimigos);
+        if (p.ultimatePronta)
+            return { tipo: "ultimate", alvo };
         if (p.habilidadeEmAliado) {
             const apoio = p.alvoDeApoio(aliados);
             if (apoio && temEnergia(p))
@@ -70,6 +74,8 @@ export class IAAleatoria {
             { tipo: "defender", alvo: p },
             { tipo: "habilidade", alvo: p.habilidadeEmAliado ? sortear(aliados) : sortear(inimigos) },
         ];
+        if (p.ultimatePronta)
+            opcoes.push({ tipo: "ultimate", alvo: sortear(inimigos) });
         return sortear(opcoes);
     }
 }

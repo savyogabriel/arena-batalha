@@ -78,6 +78,23 @@ e mostradas em uma faixa vermelha no topo da página.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
+## 🆕 Novidades da versão 4
+
+- **Modo controlado**: marque "Eu controlo o lado A" e escolha a ação de cada turno (atacar, habilidade, defender ou ultimate) e o alvo. A `Batalha` agora anda turno a turno e para quando é a vez do jogador (`vezDoJogador()`). Se o jogador errar (ex.: sem energia), a exceção aparece e o turno não é perdido.
+- **Velocidade, automático e replay**: rodadas automáticas com pausa, animações em 1x/2x/4x e replay da luta inteira.
+- **Ordem por velocidade**: cada classe tem `velocidade` e quem é mais rápido age primeiro na rodada.
+- **Vantagens de classe** (`Vantagens.ts`): +25% de dano contra a classe que você domina (ex.: Guerreiro > Arqueiro > Mago > Guerreiro).
+- **Ultimate**: uma barra que enche ao causar e receber dano libera o Golpe Supremo (3x o ataque), uma vez por luta.
+- **Sinergias** (`Sinergias.ts`): duplas de classes na mesma equipe dão bônus (ex.: Guerreiro + Mago = +3 de ataque).
+- **Novos efeitos**: Sangramento (Arqueiro), Lentidão (Necromante), Fúria (Vampiro ferido), Silêncio (Mago, 30%) e Reflexo (Paladino).
+- **Progressão**: XP e níveis (+8 vida e +2 ataque por nível), moedas e **loja** de itens raros e épicos (`Loja.ts`, `SaldoInsuficienteError`). Tudo fica salvo no navegador.
+- **Novos modos**: **Torre** (10 andares com chefes no 5 e no 10, classe `Chefe` com fase dois), **Torneio** (chave de 4 ou 8) e **Batalha campal** (todos contra todos).
+- **Arenas** (`Arenas.ts`): Coliseu, Vulcão (erupção a cada 5 rodadas), Templo (cura +50%), Pântano (veneno dura mais) e Tempestade (raios).
+- **Estatísticas pós-luta**: MVP, tabela de dano, cura, críticos e esquivas, e gráfico da vida por rodada.
+- **12 conquistas** (`Conquistas.ts`), **simulador de balanceamento** (`Simulador.ts`, taxa de vitória de cada classe) e **som 8-bit** sintetizado (efeitos e música, com botões para desligar).
+
+<img src="docs/divisor.svg" width="100%" alt="">
+
 ## 🆕 Novidades da versão 3
 
 - **Defender**: nova ação da IA; recebe metade do dano até o próximo turno e ganha +15 de energia.

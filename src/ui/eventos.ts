@@ -4,7 +4,7 @@ import { Personagem } from "../modelo/Personagem.js";
 import { Efeito } from "../modelo/Efeitos.js";
 
 export type Evento =
-  | { tipo: "acao"; autor: Personagem; alvo: Personagem; especial: boolean }
+  | { tipo: "acao"; autor: Personagem; alvo: Personagem; especial: boolean; ultimate?: boolean }
   | { tipo: "defesa"; autor: Personagem }
   | { tipo: "dano"; alvo: Personagem; valor: number; vivo: boolean; direto: boolean }
   | { tipo: "cura"; alvo: Personagem; valor: number }
@@ -20,15 +20,16 @@ export function observar(p: Personagem): void {
   observados.add(p);
   const atacar = p.atacar.bind(p);
   const usarHabilidade = p.usarHabilidade.bind(p);
+  const usarUltimate = p.usarUltimate.bind(p);
   const defender = p.defender.bind(p);
   const receberDano = p.receberDano.bind(p);
   const perderVida = p.perderVida.bind(p);
   const curar = p.curar.bind(p);
   const adicionarEfeito = p.adicionarEfeito.bind(p);
 
-  const acao = (alvo: Personagem, especial: boolean, executar: () => string): string => {
+  const acao = (alvo: Personagem, especial: boolean, executar: () => string, ultimate = false): string => {
     const indice = gravacao?.length ?? 0;
-    if (gravacao && profundidade === 0) gravacao.push({ tipo: "acao", autor: p, alvo, especial });
+    if (gravacao && profundidade === 0) gravacao.push({ tipo: "acao", autor: p, alvo, especial, ultimate });
     profundidade++;
     try {
       return executar();
@@ -42,6 +43,7 @@ export function observar(p: Personagem): void {
 
   p.atacar = alvo => acao(alvo, false, () => atacar(alvo));
   p.usarHabilidade = alvo => acao(alvo, true, () => usarHabilidade(alvo));
+  p.usarUltimate = alvo => acao(alvo, true, () => usarUltimate(alvo), true);
   p.defender = () => {
     const msg = defender();
     gravacao?.push({ tipo: "defesa", autor: p });
