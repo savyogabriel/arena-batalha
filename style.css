@@ -51,6 +51,7 @@ body {
 }
 ::selection { background: var(--botao); color: var(--destaque-texto); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+p, li, .ajuda { text-wrap: pretty; }
 h1, h2 { font-family: var(--fonte-titulo); font-weight: 700; line-height: 1.15; margin: 0; }
 h1 { font-size: clamp(1.25rem, 4vw, 1.75rem); color: var(--destaque); }
 h2 { font-size: 1.05rem; margin-bottom: 14px; }
@@ -558,7 +559,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .barra.carga div { background: #f0b847; }
 .hud-carga { height: 3px; margin-top: 2px; background: #14111f; }
 .hud-carga div { height: 100%; background: #f0b847; transition: width 400ms steps(8); }
-.hud-carga.pronta div { background: repeating-linear-gradient(90deg, #fff3c4 0 6px, #f0b847 6px 12px); }
+.hud-carga.pronta div { background: #fff3c4; box-shadow: 0 0 4px #f0b847; }
 .hud-b .hud-carga { transform: scaleX(-1); }
 .hud-lutador.da-vez .hud-nome span:first-child { color: #f0b847; }
 .hud-lutador.da-vez .hud-nome span:first-child::before { content: "▶ "; }
@@ -647,7 +648,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ---------- Versão 5 ---------- */
 
-kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; border: 1px solid var(--borda); border-bottom-width: 2px; border-radius: 4px; background: var(--painel-2); }
+kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; border: 1px solid var(--borda); border-bottom-width: 2px; border-radius: 0; background: var(--painel-2); }
 .atalhos { margin-top: 4px; }
 .comando[data-jogador="1"] { border-color: #4f8cf0; }
 .comando[data-jogador="2"] { border-color: #ef5a4c; }
@@ -870,8 +871,7 @@ body[data-pagina="vila"] .vila { animation: cortina 520ms cubic-bezier(0.16, 1, 
 .divisor-linha {
   flex: 1; height: 4px;
   background:
-    linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat,
-    repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 10px) 0 0 / 100% 4px;
+    linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat;
   opacity: 0.55;
 }
 .divisor-gema { width: 18px; height: 14px; image-rendering: pixelated; animation: brilho 3s steps(1, end) infinite; }
@@ -899,7 +899,8 @@ body[data-pagina="vila"] .vila { animation: cortina 520ms cubic-bezier(0.16, 1, 
 [tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus { outline: none; }
 
 /* ================= Jornada: a página principal ================= */
-.jornada { display: grid; gap: 16px; }
+.jornada { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.jornada-corpo > * { min-width: 0; }
 body[data-pagina="jornada"] .jornada { animation: cortina 520ms cubic-bezier(0.16, 1, 0.3, 1); }
 .jornada-cabeca { padding: 16px clamp(12px, 2.5vw, 20px); background: var(--janela); border: 4px solid #14111f; border-radius: 4px; }
 .jornada-cabeca h2 { margin: 0 0 4px; color: #fff8e6; font-size: clamp(1.2rem, 3vw, 1.6rem); }
@@ -911,7 +912,7 @@ body[data-pagina="jornada"] .jornada { animation: cortina 520ms cubic-bezier(0.1
 .ato { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center; border-radius: 4px; }
 .ato + .ato::before { /* trilha pontilhada entre as paradas */
   content: ""; position: absolute; top: 46px; right: calc(100% - 4px); width: 14px; height: 2px;
-  background: repeating-linear-gradient(90deg, #5a5290 0 3px, transparent 3px 6px); }
+  border-top: 2px dotted #5a5290; height: 0; }
 .ato .sprite { width: 48px; height: 54px; image-rendering: pixelated; }
 .ato b { font-family: var(--fonte-titulo); font-weight: 400; font-size: 0.78rem; line-height: 1.25; color: #fff8e6; }
 .ato small { color: var(--janela-texto-2); font-size: 0.72rem; }
@@ -950,9 +951,10 @@ body[data-pagina="jornada"] .jornada { animation: cortina 520ms cubic-bezier(0.1
 .selo-protagonista { font-size: 0.8rem; font-weight: 700; color: var(--destaque); }
 
 /* Criação do herói que abre a jornada */
-.nova-jornada { max-width: 760px; }
+.nova-jornada { max-width: 760px; margin-inline: auto; }
 .nj-form { display: grid; gap: 12px; margin-top: 12px; }
 @media (min-width: 640px) { .nj-form { grid-template-columns: auto 1fr; } .nj-form > p, .nj-form > button { grid-column: 1 / -1; } }
+@media (min-width: 720px) { .nj-form .grade-campos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nj-form .campo:first-child { grid-column: span 2; } }
 
 /* Taverna */
 .recrutas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -969,3 +971,4 @@ body[data-pagina="jornada"] .jornada { animation: cortina 520ms cubic-bezier(0.1
 .duelo-lendas small { color: var(--texto-2); }
 @media (prefers-reduced-motion: reduce) { body[data-pagina="jornada"] .jornada, .ato.atual .sprite { animation: none !important; } }
 .selo-convidado { grid-column: 1 / -1; margin: 6px 0 0; font-size: 0.78rem; color: var(--texto-2); font-style: italic; }
+.recruta .falta-moeda { display: block; margin-top: 4px; font-size: 0.75rem; color: var(--texto-2); }

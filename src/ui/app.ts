@@ -13,6 +13,7 @@ import {
   BatalhaInvalidaError, EquipamentoInvalidoError, CadastroInvalidoError,
   SaldoInsuficienteError, HabilidadeBloqueadaError, UltimateIndisponivelError,
   TalentoInvalidoError, DraftInvalidoError, CampanhaInvalidaError, FusaoInvalidaError, SaveInvalidoError,
+  GrupoInvalidoError, RecrutamentoInvalidoError, JornadaInvalidaError,
 } from "../modelo/Erros.js";
 import { semear, novaSemente, sortear } from "../modelo/Aleatorio.js";
 import { opcoesDoNivel, talentoPorId } from "../modelo/Talentos.js";
@@ -172,6 +173,14 @@ function traduzirErro(e: unknown): { titulo: string; detalhe: string } {
   if (e instanceof CampanhaInvalidaError) return { titulo: "Campanha", detalhe: semPrefixo(e.message, /^Campanha:\s*/) };
   if (e instanceof FusaoInvalidaError) return { titulo: "Não dá para fundir", detalhe: semPrefixo(e.message, /^Fusão inválida:\s*/) };
   if (e instanceof SaveInvalidoError) return { titulo: "Não deu para importar", detalhe: e.message };
+  if (e instanceof GrupoInvalidoError) {
+    const detalhe = semPrefixo(e.message, /^Grupo inválido:\s*/);
+    return detalhe.includes("no máximo")
+      ? { titulo: "Grupo cheio", detalhe: `O grupo da jornada leva até ${TAMANHO_DO_GRUPO} heróis. Tire alguém do grupo para levar outro.` }
+      : { titulo: "Grupo inválido", detalhe };
+  }
+  if (e instanceof RecrutamentoInvalidoError) return { titulo: "Não dá para recrutar", detalhe: semPrefixo(e.message, /^Recrutamento:\s*/) };
+  if (e instanceof JornadaInvalidaError) return { titulo: "Jornada", detalhe: semPrefixo(e.message, /^Jornada:\s*/) };
   console.error(e);
   return { titulo: "Algo deu errado", detalhe: "Tente novamente. Se persistir, recarregue a página." };
 }
@@ -1013,6 +1022,7 @@ function graficoVida(b: Batalha): string {
 
 function atualizarMoedas(): void {
   elemento("moedas").textContent = `🪙 ${progresso.carteira.moedas}`;
+  desenharTaverna();
 }
 
 function desenharLoja(): void {
@@ -1437,6 +1447,7 @@ function desenharTaverna(): void {
     if (tem) acao = `<span class="selo-protagonista">✓ No seu elenco</span>`;
     else if (o.tipo === "jornada") acao = `<span class="ajuda">Liberte no ato ${o.ato} da jornada</span>`;
     else if (o.aPartirDoAto > ato) acao = `<button type="button" class="secundario" disabled>Chega no ato ${o.aPartirDoAto}</button>`;
+    else if (progresso.carteira.moedas < o.preco) acao = `<button type="button" class="secundario" disabled>Contratar · 🪙 ${o.preco}</button> <small class="falta-moeda">Faltam ${o.preco - progresso.carteira.moedas} moedas</small>`;
     else acao = `<button type="button" class="primario" data-contratar="${h.id}">Contratar · 🪙 ${o.preco}</button>`;
     const oculto = !tem && o.tipo === "jornada";
     return `<li class="recruta${tem ? " obtido" : ""}${oculto ? " oculto" : ""}">
