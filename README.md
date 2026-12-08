@@ -47,12 +47,12 @@ cada personagem: usa a habilidade especial quando há energia e, se não houver,
 
 | Classe | Vida | Ataque | Comportamento |
 |---|---|---|---|
-| Guerreiro | 120 | 15 | Defesa 5 reduz todo dano recebido. Habilidade: golpe pesado (1,5x). |
-| Mago | 80 | 10 | Habilidade: bola de fogo (3x), custa 20 de energia. |
-| Arqueiro (novo) | 90 | 14 | 30% de chance de crítico no ataque normal. Habilidade: chuva de flechas (2x). |
+| Guerreiro | 110 | 14 | Defesa 4 reduz todo dano recebido. Habilidade: golpe pesado (1,5x), custa 20. |
+| Mago | 85 | 10 | Habilidade: bola de fogo (3x), custa 20 de energia. |
+| Arqueiro (novo) | 85 | 14 | 25% de chance de crítico no ataque normal. Habilidade: chuva de flechas (2x), custa 20. |
 | Vampiro (novo) | 100 | 12 | Recupera metade do dano que causa, sem passar da vida máxima. |
-| Ninja (novo) | 85 | 13 | 25% de chance de desviar de qualquer dano. Habilidade: ataca duas vezes. |
-| Curandeiro (novo) | 90 | 8 | Habilidade usada em um aliado: cura 30 de vida. |
+| Ninja (novo) | 80 | 13 | 20% de chance de desviar de qualquer dano. Habilidade: ataca duas vezes. |
+| Curandeiro (novo) | 100 | 12 | Habilidade usada em um aliado: cura 35 de vida. Bênção: regenera 4 de vida por turno. |
 
 Todo personagem começa com 30 de energia.
 
@@ -91,6 +91,7 @@ e mostradas em uma faixa vermelha no topo da página.
 - **Novos modos**: **Torre** (10 andares com chefes no 5 e no 10, classe `Chefe` com fase dois), **Torneio** (chave de 4 ou 8) e **Batalha campal** (todos contra todos).
 - **Arenas** (`Arenas.ts`): Coliseu, Vulcão (erupção a cada 5 rodadas), Templo (cura +50%), Pântano (veneno dura mais) e Tempestade (raios).
 - **Estatísticas pós-luta**: MVP, tabela de dano, cura, críticos e esquivas, e gráfico da vida por rodada.
+- **Balanceamento** guiado pelo simulador: a defesa bloqueia no máximo metade do golpe, a ultimate carrega com metade do dano recebido, e os atributos foram ajustados. A taxa de vitória no duelo saiu de 0–100% para 32–62% por classe.
 - **12 conquistas** (`Conquistas.ts`), **simulador de balanceamento** (`Simulador.ts`, taxa de vitória de cada classe) e **som 8-bit** sintetizado (efeitos e música, com botões para desligar).
 
 <img src="docs/divisor.svg" width="100%" alt="">
@@ -304,10 +305,10 @@ Resultado esperado: todas as linhas com ✅ e a mensagem `Todos os testes passar
 | Personagem derrotado ataca | `JogadorDerrotadoError` |
 | Mago usa a habilidade duas vezes com 30 de energia | `EnergiaInsuficienteError` |
 | Duelo consigo mesmo | `BatalhaInvalidaError` |
-| Guerreiro recebe 20 de dano | vida 105 (defesa 5) |
+| Guerreiro recebe 20 de dano | vida 94 (defesa 4) |
 | Vampiro com 80 de vida ataca | vida 86, nunca acima do máximo |
-| Arqueiro com 100% de crítico | Mago fica com 52 de vida |
+| Arqueiro com 100% de crítico | Vampiro fica com 72 de vida |
 | Ninja com 100% de esquiva | não perde vida |
-| Curandeiro cura aliado | aliado volta a 100 de vida |
+| Curandeiro cura aliado | aliado recupera 35 de vida |
 | Duelo até o fim | termina com um vencedor |
 | Sobrevivência: Vampiro x 2 Magos | o herói vence os dois |

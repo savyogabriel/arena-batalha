@@ -2,8 +2,8 @@ import { Personagem } from "./Personagem.js";
 import { Veneno } from "./Efeitos.js";
 export class Ninja extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 85, 13, 9);
-        this._chanceEsquiva = 0.25;
+        super(id, nome, 80, 13, 9);
+        this._chanceEsquiva = 0.2;
     }
     get chanceEsquiva() { return this._chanceEsquiva; }
     set chanceEsquiva(valor) { this._chanceEsquiva = valor; }

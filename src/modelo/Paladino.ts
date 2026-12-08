@@ -6,7 +6,7 @@ export class Paladino extends Personagem {
   private _defesaBase = 2;
 
   constructor(id: number, nome: string) {
-    super(id, nome, 130, 11, 4);
+    super(id, nome, 130, 12, 4);
   }
 
   get defesa(): number { return this._defesaBase + super.defesa; }

@@ -214,7 +214,8 @@ export class Personagem {
 
   // Dano de golpe: desconta a defesa, a postura de defesa e o escudo
   receberDano(dano: number): number {
-    let valor = dano - this.defesa;
+    // A defesa nunca bloqueia mais que metade do golpe
+    let valor = Math.max(dano - this.defesa, Math.ceil(dano / 2));
     if (valor < 0) valor = 0;
     if (this._defendendo) valor = Math.floor(valor / 2); // metade, arredondada para baixo
     for (const efeito of this._efeitos) {
@@ -239,7 +240,7 @@ export class Personagem {
     if (valor > this._vida) valor = this._vida;
     this._vida -= valor;
     this._stats.danoRecebido += valor;
-    this.carregar(valor);
+    this.carregar(Math.floor(valor / 2));
     return valor;
   }
 

@@ -2,14 +2,14 @@ import { Personagem } from "./Personagem.js";
 import { Sangramento } from "./Efeitos.js";
 export class Arqueiro extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 90, 14, 8);
-        this._chanceCritico = 0.3;
+        super(id, nome, 85, 14, 8);
+        this._chanceCritico = 0.25;
     }
     get chanceCritico() { return this._chanceCritico; }
     set chanceCritico(valor) { this._chanceCritico = valor; }
     get classe() { return "Arqueiro"; }
-    get descricaoHabilidade() { return "Chuva de flechas: 2x o ataque e causa sangramento. Ataques normais têm 30% de chance de crítico (dano dobrado)."; }
-    get custoHabilidade() { return 15; }
+    get descricaoHabilidade() { return "Chuva de flechas: 2x o ataque e causa sangramento. Ataques normais têm 25% de chance de crítico (dano dobrado)."; }
+    get custoHabilidade() { return 20; }
     golpear(alvo) {
         if (Math.random() < this._chanceCritico) {
             const dano = this.causarDano(alvo, this.ataque * 2, true);

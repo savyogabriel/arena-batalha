@@ -91,8 +91,14 @@ teste("Duelo de um personagem consigo mesmo lança BatalhaInvalidaError", () => 
 
 teste("Guerreiro reduz o dano recebido com a defesa", () => {
   const guerreiro = new Guerreiro(1, "G");
-  guerreiro.receberDano(20);
-  esperar(guerreiro.vida === 105, `vida esperada 105, veio ${guerreiro.vida}`);
+  guerreiro.receberDano(20); // defesa 4
+  esperar(guerreiro.vida === 110 - 16, `vida esperada 94, veio ${guerreiro.vida}`);
+});
+
+teste("A defesa bloqueia no máximo metade do golpe", () => {
+  const guerreiro = new Guerreiro(1, "G");
+  guerreiro.receberDano(6); // 6 - 4 = 2, mas metade de 6 é 3
+  esperar(guerreiro.vida === 110 - 3, `vida esperada 107, veio ${guerreiro.vida}`);
 });
 
 teste("Vampiro recupera metade do dano causado sem passar da vida máxima", () => {
@@ -123,9 +129,9 @@ teste("Ninja com 100% de esquiva não recebe dano", () => {
 teste("Curandeiro recupera a vida de um aliado", () => {
   const curandeiro = new Curandeiro(1, "C");
   const aliado = new Guerreiro(2, "G");
-  aliado.receberDano(55); // perde 50 por causa da defesa
+  aliado.receberDano(64); // perde 60 por causa da defesa
   curandeiro.usarHabilidade(aliado);
-  esperar(aliado.vida === 100, `vida esperada 100, veio ${aliado.vida}`);
+  esperar(aliado.vida === 110 - 60 + 35, `vida esperada 85, veio ${aliado.vida}`);
 });
 
 teste("Duelo termina com um vencedor", () => {
@@ -151,7 +157,7 @@ teste("Defender corta o dano pela metade e recarrega energia", () => {
   mago.defender();
   esperar(mago.energia === 45, `energia esperada 45, veio ${mago.energia}`);
   mago.receberDano(20);
-  esperar(mago.vida === 70, `vida esperada 70, veio ${mago.vida}`);
+  esperar(mago.vida === 85 - 10, `vida esperada 75, veio ${mago.vida}`);
   mago.iniciarTurno(); // a defesa acaba no turno seguinte
   esperar(!mago.defendendo, "ainda está defendendo");
 });
@@ -161,7 +167,7 @@ teste("Veneno tira vida no início do turno e acaba", () => {
   g.adicionarEfeito(new Veneno(2, 5));
   g.iniciarTurno();
   g.iniciarTurno();
-  esperar(g.vida === 110, `vida esperada 110 (veneno ignora defesa), veio ${g.vida}`);
+  esperar(g.vida === 100, `vida esperada 100 (veneno ignora defesa), veio ${g.vida}`);
   esperar(!g.temEfeito("Veneno"), "o veneno deveria ter acabado");
 });
 
@@ -176,9 +182,9 @@ teste("Escudo absorve dano até se esgotar", () => {
   const m = new Mago(1, "M");
   m.adicionarEfeito(new Escudo(25));
   m.receberDano(20);
-  esperar(m.vida === 80, "o escudo deveria absorver os 20");
+  esperar(m.vida === 85, "o escudo deveria absorver os 20");
   m.receberDano(20); // sobram 5 no escudo
-  esperar(m.vida === 65, `vida esperada 65, veio ${m.vida}`);
+  esperar(m.vida === 70, `vida esperada 70, veio ${m.vida}`);
   esperar(!m.temEfeito("Escudo"), "escudo esgotado deveria sumir");
 });
 
@@ -210,10 +216,10 @@ teste("Equipamentos somam bônus e têm limite", () => {
   const m = new Mago(1, "M");
   m.equipar(equipamentoPorNome("Espada longa")!);
   m.equipar(equipamentoPorNome("Elmo de ferro")!);
-  esperar(m.ataque === 14 && m.vidaMaxima === 95 && m.vida === 95, `ataque ${m.ataque}, vida ${m.vida}/${m.vidaMaxima}`);
+  esperar(m.ataque === 14 && m.vidaMaxima === 100 && m.vida === 100, `ataque ${m.ataque}, vida ${m.vida}/${m.vidaMaxima}`);
   esperarErro(() => m.equipar(EQUIPAMENTOS[2]), EquipamentoInvalidoError);
   m.desequipar("Elmo de ferro");
-  esperar(m.vidaMaxima === 80 && m.vida === 80, "vida deveria voltar ao normal");
+  esperar(m.vidaMaxima === 85 && m.vida === 85, "vida deveria voltar ao normal");
 });
 
 teste("Cópia de personagem não compartilha efeitos", () => {
@@ -255,9 +261,9 @@ teste("Golpe gera um único evento de dano na cena", () => {
 teste("Crítico do Arqueiro causa o dobro do ataque em um só golpe", () => {
   const arq = new Arqueiro(1, "A");
   arq.chanceCritico = 1;
-  const alvo = new Guerreiro(2, "G"); // defesa 5
+  const alvo = new Guerreiro(2, "G"); // defesa 4
   arq.atacar(alvo);
-  esperar(alvo.vida === alvo.vidaMaxima - (arq.ataque * 2 - 5), `dano errado: ${alvo.vidaMaxima - alvo.vida}`);
+  esperar(alvo.vida === alvo.vidaMaxima - (arq.ataque * 2 - 4), `dano errado: ${alvo.vidaMaxima - alvo.vida}`);
 });
 
 teste("Batalha sem dano termina empatada no limite de rodadas", () => {
@@ -288,7 +294,7 @@ teste("Vantagem de classe aumenta o dano em 25%", () => {
   esperar(multiplicadorVantagem("Arqueiro", "Guerreiro") === 1, "Arqueiro não tem vantagem sobre Guerreiro");
   const g = new Guerreiro(1, "G"), a = new Arqueiro(2, "A");
   g.atacar(a);
-  esperar(a.vida === 90 - Math.round(15 * 1.25), `dano errado: ${90 - a.vida}`);
+  esperar(a.vida === 85 - Math.round(14 * 1.25), `dano errado: ${85 - a.vida}`);
 });
 
 teste("Mais rápido age primeiro na rodada", () => {
@@ -311,7 +317,7 @@ teste("Sangramento piora a cada turno", () => {
   const m = new Mago(1, "M");
   m.adicionarEfeito(new Sangramento(3, 3));
   m.iniciarTurno(); m.iniciarTurno();
-  esperar(m.vida === 80 - 3 - 5, `vida errada: ${m.vida}`);
+  esperar(m.vida === 85 - 3 - 5, `vida errada: ${m.vida}`);
 });
 
 teste("Silêncio impede a habilidade com HabilidadeBloqueadaError", () => {
@@ -338,7 +344,10 @@ teste("Reflexo devolve 30% do dano a quem atacou", () => {
 teste("Ultimate só funciona com a carga cheia e uma vez por luta", () => {
   const g = new Guerreiro(1, "G"), alvo = new Paladino(2, "P");
   esperarErro(() => g.usarUltimate(alvo), UltimateIndisponivelError);
-  g.perderVida(100); // apanhar carrega a ultimate
+  g.perderVida(105); // apanhar carrega a ultimate (metade do dano recebido)
+  g.curar(100);
+  esperar(!g.ultimatePronta, "52 de carga ainda não basta");
+  g.perderVida(100);
   esperar(g.ultimatePronta, "deveria estar pronta");
   g.usarUltimate(alvo);
   esperar(!g.ultimatePronta && g.ultimateUsada, "só uma vez por luta");
@@ -349,7 +358,7 @@ teste("Sinergia Guerreiro + Mago dá +3 de ataque na batalha de equipes", () => 
   const g = new Guerreiro(1, "G"), m = new Mago(2, "M"), a = new Arqueiro(3, "A"), n = new Ninja(4, "N");
   esperar(sinergiasDe(["Guerreiro", "Mago"]).length === 1, "deveria achar a sinergia");
   const b = new BatalhaEquipes([g, m], [a, n]);
-  esperar(g.ataque === 18 && m.ataque === 13, `ataque errado: ${g.ataque}, ${m.ataque}`);
+  esperar(g.ataque === 17 && m.ataque === 13, `ataque errado: ${g.ataque}, ${m.ataque}`);
   esperar(b.sinergias[0].length === 1 && b.sinergias[1].length === 1, "Arqueiro + Ninja também combinam");
 });
 
@@ -357,9 +366,9 @@ teste("XP sobe de nível e aumenta vida e ataque", () => {
   const g = new Guerreiro(1, "G");
   const niveis = g.ganharXp(100);
   esperar(niveis === 1 && g.nivel === 2, "deveria subir para o nível 2");
-  esperar(g.vidaMaxima === 128 && g.ataque === 17, `atributos: ${g.vidaMaxima}, ${g.ataque}`);
+  esperar(g.vidaMaxima === 118 && g.ataque === 16, `atributos: ${g.vidaMaxima}, ${g.ataque}`);
   const clone = g.clonar();
-  esperar(clone.nivel === 2 && clone.ataque === 17, "o clone mantém o nível");
+  esperar(clone.nivel === 2 && clone.ataque === 16, "o clone mantém o nível");
 });
 
 teste("Loja: comprar gasta moedas e falta de saldo lança SaldoInsuficienteError", () => {

@@ -5,7 +5,7 @@ export class Mago extends Personagem {
   private _chanceSilenciar = 0.3;
 
   constructor(id: number, nome: string) {
-    super(id, nome, 80, 10, 6);
+    super(id, nome, 85, 10, 6);
   }
 
   get chanceSilenciar(): number { return this._chanceSilenciar; }

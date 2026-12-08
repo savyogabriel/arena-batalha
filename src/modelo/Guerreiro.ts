@@ -2,17 +2,18 @@ import { Personagem } from "./Personagem.js";
 import { Atordoado } from "./Efeitos.js";
 
 export class Guerreiro extends Personagem {
-  private _defesaBase = 5;
+  private _defesaBase = 4;
   private _chanceAtordoar = 0.35; // 35%
 
   constructor(id: number, nome: string) {
-    super(id, nome, 120, 15, 3);
+    super(id, nome, 110, 14, 3);
   }
 
   get defesa(): number { return this._defesaBase + super.defesa; }
   get chanceAtordoar(): number { return this._chanceAtordoar; }
   set chanceAtordoar(valor: number) { this._chanceAtordoar = valor; }
   get classe(): string { return "Guerreiro"; }
+  get custoHabilidade(): number { return 20; }
   get descricaoHabilidade(): string { return "Golpe pesado: 1,5x o ataque, com 35% de chance de atordoar. Tem 5 de defesa."; }
 
   protected efeitoHabilidade(alvo: Personagem): string {

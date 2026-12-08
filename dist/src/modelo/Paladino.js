@@ -3,7 +3,7 @@ import { Escudo, Reflexo } from "./Efeitos.js";
 // Tanque que protege aliados com um escudo que absorve dano
 export class Paladino extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 130, 11, 4);
+        super(id, nome, 130, 12, 4);
         this._defesaBase = 2;
     }
     get defesa() { return this._defesaBase + super.defesa; }

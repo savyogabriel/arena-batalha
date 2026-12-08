@@ -2,7 +2,7 @@ import { Personagem } from "./Personagem.js";
 import { Queimadura, Silencio } from "./Efeitos.js";
 export class Mago extends Personagem {
     constructor(id, nome) {
-        super(id, nome, 80, 10, 6);
+        super(id, nome, 85, 10, 6);
         this._chanceSilenciar = 0.3;
     }
     get chanceSilenciar() { return this._chanceSilenciar; }
