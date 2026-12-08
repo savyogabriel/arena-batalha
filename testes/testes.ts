@@ -635,8 +635,9 @@ teste("Fusão: 3 raros viram um épico; itens consumidos", () => {
   const novo = c.fundir(["Botas aladas", "Manto arcano", "Machado rúnico"]);
   esperar(novo.raridade === "épico", "vira épico");
   esperar(!c.itens.includes("Botas aladas"), "os raros são consumidos");
-  c.comprar(equipamentoPorNome(["Lâmina vampírica", "Coroa do rei antigo"].find(n => n !== novo.nome)!)!);
-  const lendario = c.fundir(["Lâmina vampírica", "Coroa do rei antigo"]);
+  const outro = ["Lâmina vampírica", "Coroa do rei antigo"].find(n => n !== novo.nome)!;
+  c.comprar(equipamentoPorNome(outro)!);
+  const lendario = c.fundir([novo.nome, outro]);
   esperar(lendario.raridade === "lendário" && !!lendario.passiva, "dois épicos viram um lendário com passiva");
 });
 
