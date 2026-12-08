@@ -125,7 +125,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .canto {
   --cor-lado: #2f6fd6;
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
-  padding: 10px; border: 2px solid var(--cor-lado); border-radius: 8px;
+  padding: 10px; border: 1px solid color-mix(in srgb, var(--cor-lado) 45%, var(--borda)); border-radius: var(--raio);
   background: color-mix(in srgb, var(--cor-lado) 10%, var(--painel));
 }
 .canto-b { --cor-lado: #c8362b; }
@@ -576,7 +576,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #info-arena { margin: -4px 0 10px; }
 
 .comando {
-  margin: 0 0 12px; padding: 12px 14px; border: 2px solid var(--destaque); border-radius: var(--raio);
+  margin: 0 0 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--destaque) 50%, var(--borda)); border-radius: var(--raio);
   background: color-mix(in srgb, var(--botao) 10%, var(--painel));
 }
 .comando-titulo { margin: 0 0 8px; font-family: var(--fonte-titulo); font-size: 0.85rem; }
