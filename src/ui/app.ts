@@ -241,7 +241,8 @@ function cartao(p: Personagem, naLista = false, naJornada = false): string {
       </div>
       ${naLista ? `<button type="button" class="ver-ficha" data-ficha="${p.id}" aria-expanded="false" aria-controls="ficha-${p.id}">Ver ficha completa</button>` : ""}
       ${ficha(p, naLista)}
-      ${naLista ? talentos(p) + (naJornada ? botaoDoGrupo(p) : botoesEscolha(p)) + gerenciar(p, naJornada) : ""}
+      ${naLista && ehConvidado(p) ? `<p class="selo-convidado">Convidado: ainda não recrutado na jornada. Luta no nível ${p.nivel}, sem ganhar XP.</p>` + botoesEscolha(p) : ""}
+      ${naLista && !ehConvidado(p) ? talentos(p) + (naJornada ? botaoDoGrupo(p) : botoesEscolha(p)) + gerenciar(p, naJornada) : ""}
     </div>`;
 }
 
@@ -264,7 +265,7 @@ function gerenciar(p: Personagem, naJornada = false): string {
       ${livres.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.raridade !== "comum" ? ` [${e.raridade}]` : ""} (${e.descricao()})</option>`).join("")}
     </select>
     <button type="button" class="secundario" data-linha="${p.id}" title="Linha no modo equipes: clique para trocar">${p.linha === "tras" ? "🏹 Na retaguarda" : "🛡 Na frente"}</button>
-    ${naJornada ? "" : `<button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>`}
+    ${naJornada || p.id === jornada?.protagonista ? "" : `<button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>`}
   </div>`;
 }
 
@@ -302,8 +303,26 @@ function botoesEscolha(p: Personagem): string {
     <span>Lutar como</span>${botao("a", papelA)}${papelB ? botao("b", papelB) : ""}</div>`;
 }
 
+// Modos livres: todos os heróis aparecem. Os ainda não recrutados lutam como convidados,
+// no nível em que chegam, sem ganhar XP nem itens (o elenco da jornada não muda).
+const convidados = new Map<number, Personagem>();
+function elencoLivre(): Personagem[] {
+  const fora = HEROIS.filter(h => !jogo.personagens.some(p => p.id === h.id)).map(h => {
+    if (!convidados.has(h.id)) { convidados.set(h.id, criarHeroiPronto(h)); aparencias.set(h.id, h.visual as Aparencia); }
+    return convidados.get(h.id)!;
+  });
+  return [...jogo.personagens, ...fora];
+}
+function ehConvidado(p: Personagem): boolean {
+  return !jogo.personagens.includes(p);
+}
+function buscarLivres(texto: string): Personagem[] {
+  const elenco = elencoLivre();
+  return texto.split(",").filter(t => t.trim() !== "").map(t => elenco.find(p => p.id === Number(t)) ?? jogo.buscar(Number(t)));
+}
+
 function desenharLista(): void {
-  elemento("lista").innerHTML = jogo.personagens.map(p => cartao(p, true)).join("");
+  elemento("lista").innerHTML = elencoLivre().map(p => cartao(p, true)).join("");
   const a = idsDoLado("a"), b = idsDoLado("b");
   elemento("lista").querySelectorAll<HTMLElement>(".cartao").forEach(c => {
     c.classList.toggle("em-a", a.includes(c.dataset.id as string));
@@ -320,7 +339,7 @@ function desenharLista(): void {
 function desenharSinergias(a: string[], b: string[]): void {
   const alvo = elemento("sinergias");
   if (valor("modo") !== "equipes") { alvo.innerHTML = ""; return; }
-  const classes = (ids: string[]) => ids.map(id => jogo.personagens.find(p => String(p.id) === id)?.classe).filter(Boolean) as string[];
+  const classes = (ids: string[]) => ids.map(id => elencoLivre().find(p => String(p.id) === id)?.classe).filter(Boolean) as string[];
   const linha = (rotulo: string, ids: string[]) => {
     const lista = sinergiasDe(classes(ids));
     return lista.length ? `<p><b>${rotulo}:</b> ${lista.map(s => `<span class="chip sinergia" title="${esc(s.descricao)}">✦ ${esc(s.nome)}: ${esc(s.descricao)}</span>`).join(" ")}</p>` : "";
@@ -332,7 +351,7 @@ function desenharSinergias(a: string[], b: string[]): void {
 // Mostra no placar os sprites de quem já foi escolhido para cada lado
 function desenharEscalacao(lado: "a" | "b", ids: string[]): void {
   const alvo = elemento(`escalacao-${lado}`);
-  const escolhidos = ids.map(id => jogo.personagens.find(p => String(p.id) === id));
+  const escolhidos = ids.map(id => elencoLivre().find(p => String(p.id) === id));
   alvo.innerHTML = escolhidos.length
     ? escolhidos.map((p, i) => p
         ? `<span class="escalado"><img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt=""><span>${esc(p.nome)}</span></span>`
@@ -599,10 +618,10 @@ function iniciarBatalha(): void {
     const modo = valor("modo");
     const copias = new Map<Personagem, Personagem>();
     const copia = (p: Personagem) => copias.get(p) ?? copias.set(p, p.clonar()).get(p)!;
-    const ladoA = jogo.buscarVarios(valor("lado-a")).map(copia);
-    const ladoB = umLado(modo) ? [] : jogo.buscarVarios(valor("lado-b")).map(copia);
+    const ladoA = buscarLivres(valor("lado-a")).map(copia);
+    const ladoB = umLado(modo) ? [] : buscarLivres(valor("lado-b")).map(copia);
     comecarLuta({
-      modo, ladoA, ladoB, originais: new Map([...copias].map(([original, c]) => [c, original])),
+      modo, ladoA, ladoB, originais: new Map([...copias].filter(([original]) => !ehConvidado(original)).map(([original, c]) => [c, original])),
       ia: valor("ia"), arena: valor("arena-escolha"),
       controlarA: (elemento("controlar") as HTMLInputElement).checked,
       controlarB: (elemento("dois-jogadores") as HTMLInputElement).checked && !umLado(modo),
@@ -1075,7 +1094,7 @@ let descansou = false;
 
 function heroiEscolhido(): Personagem | null {
   const id = idsDoLado("a")[0];
-  return jogo.personagens.find(p => String(p.id) === id) ?? null;
+  return elencoLivre().find(p => String(p.id) === id) ?? null;
 }
 
 function desenharCampanha(): void {
@@ -1211,6 +1230,7 @@ function botaoDoGrupo(p: Personagem): string {
 // Herói pronto entra no elenco (vindo da jornada ou da taverna)
 function recrutar(h: HeroiPronto, origem: "jornada" | "taverna"): void {
   if (jogo.personagens.some(p => p.id === h.id)) return;
+  convidados.delete(h.id);
   jogo.cadastrar(criarHeroiPronto(h));
   aparencias.set(h.id, h.visual as Aparencia);
   if (origem === "jornada") {
@@ -1437,6 +1457,7 @@ elemento("taverna").addEventListener("click", evento => {
   try {
     const h = heroiPronto(Number(botao.dataset.contratar))!;
     const p = contratar(h, progresso.carteira, jogo.personagens, atoAlcancado());
+    convidados.delete(h.id);
     jogo.cadastrar(p);
     aparencias.set(h.id, h.visual as Aparencia);
     progresso.contratou = true;
