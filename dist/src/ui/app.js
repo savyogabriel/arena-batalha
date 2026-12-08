@@ -30,6 +30,7 @@ import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, p
 import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique } from "./som.js";
 import { salvar, carregar, apagarSave, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
 import { icone } from "./vila.js";
+import "./sons-interface.js";
 import { fotografar, animarDiferencas, destacarVencedores, animarEntrada } from "./animacoes.js";
 // ---------- Estado ----------
 const jogo = new Jogo();
@@ -77,6 +78,10 @@ function movimentoReduzido() {
 function mostrarToast(titulo, detalhe = "", tipo = "erro") {
     const toast = document.createElement("div");
     toast.className = `toast toast-${tipo}`;
+    if (tipo === "erro")
+        tocarSom("erro");
+    else if (titulo.includes("Conquista:"))
+        tocarSom("conquista");
     toast.setAttribute("role", tipo === "erro" ? "alert" : "status");
     const forte = document.createElement("strong");
     forte.className = "toast-titulo";
@@ -973,7 +978,7 @@ elemento("loja").addEventListener("click", evento => {
         return;
     try {
         progresso.carteira.comprar(item);
-        tocarSom("cura");
+        tocarSom("moeda");
         mostrarToast(`Você comprou ${item.nome}`, "Equipe pelo cartão de um personagem.", "sucesso");
         guardar();
         checarConquistas({});
@@ -1274,7 +1279,7 @@ elemento("fusao").addEventListener("click", evento => {
         const novo = progresso.carteira.fundir(nomes);
         // os itens fundidos saem de quem os usava
         jogo.personagens.forEach(p => nomes.forEach(n => p.desequipar(n)));
-        tocarSom("vitoria");
+        tocarSom("forja");
         mostrarToast(`A forja criou ${novo.nome}!`, `${novo.raridade}: ${novo.descricao()}`, "sucesso");
         guardar();
         checarConquistas({});
@@ -1430,7 +1435,7 @@ elemento("lista").addEventListener("click", evento => {
         try {
             const p = jogo.buscar(Number(talento.dataset.id));
             p.escolherTalento(talento.dataset.talento);
-            tocarSom("cura");
+            tocarSom("talento");
             mostrarToast(`${p.nome} aprendeu ${talentoPorId(talento.dataset.talento)?.nome}`, "", "sucesso");
             guardar();
             checarConquistas({});

@@ -2,6 +2,7 @@
 // Grimório e Campo de treino em abas de menu de RPG. Só cuida de navegação e visual;
 // o conteúdo de cada aba continua sendo desenhado pelo app.ts nos mesmos IDs.
 import { spriteURL } from "./sprites.js";
+import { tocarSom } from "./som.js";
 // ---------- Pixel art em SVG ----------
 const PALETA = {
     k: "#14111f", w: "#f4efff", g: "#e0a526", G: "#f6d36b", b: "#6b3e1f", B: "#a0673a",
@@ -134,12 +135,16 @@ function falar(aba) {
     digitando = window.setInterval(() => {
         i += 2;
         alvo.textContent = aba.fala.slice(0, i);
+        if (i % 6 === 0 && aba.fala[i - 1] !== " ")
+            tocarSom("fala");
         if (i >= aba.fala.length)
             clearInterval(digitando);
     }, 18);
 }
-function abrirAba(id, focar = false) {
+function abrirAba(id, focar = false, som = null) {
     const aba = ABAS.find(a => a.id === id) ?? ABAS[0];
+    if (som && aba.id !== abaAtual)
+        tocarSom(som);
     abaAtual = aba.id;
     for (const a of ABAS) {
         const ativa = a.id === aba.id;
@@ -174,7 +179,15 @@ function montar() {
     lista.addEventListener("click", e => {
         const b = e.target.closest("[role=tab]");
         if (b)
-            abrirAba(b.id.replace("aba-", ""));
+            abrirAba(b.id.replace("aba-", ""), false, "aba");
+    });
+    // Bip de cursor ao passar o mouse pelos itens do menu, como num menu de RPG
+    let ultimoHover = null;
+    lista.addEventListener("pointerover", e => {
+        const b = e.target.closest("[role=tab]");
+        if (b && b !== ultimoHover && b.getAttribute("aria-selected") !== "true")
+            tocarSom("cursor");
+        ultimoHover = b;
     });
     lista.addEventListener("keydown", e => {
         const i = ABAS.findIndex(a => a.id === abaAtual);
@@ -183,12 +196,12 @@ function montar() {
         if (prox === undefined)
             return;
         e.preventDefault();
-        abrirAba(ABAS[(prox + n) % n].id, true);
+        abrirAba(ABAS[(prox + n) % n].id, true, "cursor");
     });
     $("vila-panorama").addEventListener("click", e => {
         const g = e.target.closest(".predio");
         if (g?.dataset.aba)
-            abrirAba(g.dataset.aba);
+            abrirAba(g.dataset.aba, false, "aba");
     });
     // Pular a digitação: clicar na fala mostra tudo
     document.querySelectorAll(".dialogo").forEach(d => d.addEventListener("click", () => {
@@ -220,6 +233,7 @@ function rotear() {
         document.title = "Arena de Batalha 2.0";
     }
     if (antes && antes !== pagina) {
+        tocarSom("pagina");
         window.scrollTo({ top: 0 });
         $(vila ? "t-vila" : "t-montar").focus({ preventScroll: true });
     }
