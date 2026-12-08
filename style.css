@@ -416,8 +416,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .chip.equip { border-color: #c99a2e; }
 .chip button { padding: 0 3px; min-height: 0; border: 0; background: none; line-height: 1; font-weight: 700; cursor: pointer; }
 
-.gerenciar { grid-column: 1 / -1; display: flex; gap: 6px; }
-.gerenciar select { flex: 1; min-width: 0; font-size: 0.8rem; padding: 4px 6px; }
+.gerenciar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.gerenciar select { flex: 1 1 100%; min-width: 0; font-size: 0.8rem; padding: 4px 6px; }
 .gerenciar .remover { font-size: 0.8rem; padding: 4px 8px; background: none; border-color: var(--borda); color: var(--perigo); }
 
 /* Ficha completa ao passar o mouse ou focar o cartão */
@@ -439,7 +439,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .ficha dt { color: var(--texto-2); }
 .ficha dd { margin: 0; font-variant-numeric: tabular-nums; }
 .ficha p { margin: 4px 0 0; }
-.cartao:hover .ficha, .cartao:focus-visible .ficha { display: block; }
+.cartao:not(.na-lista):hover .ficha, .cartao:not(.na-lista):focus-visible .ficha { display: block; }
 .cartao:hover, .cartao:focus-visible { z-index: 10; }
 
 /* Cena: novos efeitos */
@@ -710,3 +710,19 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 @media (prefers-reduced-motion: reduce) {
   .no-mapa, .talento-escolha button { transition: none; }
 }
+
+/* ---- Ajustes de usabilidade ---- */
+.cartao.na-lista { display: grid; grid-template-rows: auto; align-content: start; }
+.cartao .nivel { white-space: nowrap; }
+.gerenciar > button { flex: 1 1 0; font-size: 0.8rem; padding: 4px 8px; }
+.ver-ficha {
+  grid-column: 1 / -1; justify-self: start; min-height: 0; padding: 2px 0;
+  background: none; border: 0; font-size: 0.8rem; font-weight: 600;
+  color: var(--destaque); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.ficha.ficha-lista { position: static; display: block; grid-column: 1 / -1; border-width: 1px; box-shadow: none; }
+.ficha.ficha-lista[hidden] { display: none; }
+.checar.inativo { opacity: 0.55; }
+.acoes [hidden] { display: none; }
+.gerenciar > button { white-space: nowrap; }
+.toasts { top: auto; bottom: 16px; }

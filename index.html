@@ -43,8 +43,9 @@
           <button type="button" data-velocidade="2" aria-pressed="false">2x</button>
           <button type="button" data-velocidade="4" aria-pressed="false">4x</button>
         </div>
-        <button id="replay" class="secundario" disabled title="Rever a luta desde o começo">⟲ Replay</button>
-        <button id="compartilhar" class="secundario" disabled title="Copiar um link que refaz esta luta">🔗 Link</button>
+        <button id="replay" class="secundario" disabled hidden title="Rever a luta desde o começo">⟲ Replay</button>
+        <button id="compartilhar" class="secundario" disabled hidden title="Copiar um link que refaz esta luta">🔗 Copiar link</button>
+        <button id="nova-batalha" class="primario" hidden>Montar nova batalha</button>
       </div>
     </div>
     <p id="info-arena" class="ajuda"></p>
@@ -160,7 +161,7 @@
     <section class="painel personagens" aria-labelledby="t-personagens">
       <div class="cabecalho-lista">
         <h2 id="t-personagens">Personagens</h2>
-        <p class="ajuda dica-ficha">Passe o mouse ou foque um cartão para ver a ficha completa.</p>
+        <p class="ajuda dica-ficha">Escolha quem luta pelos botões de cada cartão.</p>
       </div>
 
       <details class="cadastro">

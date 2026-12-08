@@ -186,11 +186,11 @@ function miniBarra(rotulo: string, atual: number, maximo: number, classe: string
   </div>`;
 }
 
-function ficha(p: Personagem): string {
+function ficha(p: Personagem, naLista = false): string {
   const lista = (itens: string[]) => itens.length ? itens.join(", ") : "nenhum";
   const efeitos = p.efeitos.map(e => `${e.icone} ${e.nome}: ${e.descricao}`);
-  return `<div class="ficha" role="tooltip">
-    <b>${esc(p.nome)}</b> · ${p.classe}
+  return `<div class="ficha${naLista ? " ficha-lista" : ""}" ${naLista ? `id="ficha-${p.id}" hidden` : `role="tooltip"`}>
+    ${naLista ? "" : `<b>${esc(p.nome)}</b> · ${p.classe}`}
     <dl>
       <dt>Vida</dt><dd>${p.vida}/${p.vidaMaxima}</dd>
       <dt>Ataque</dt><dd>${p.ataque}</dd>
@@ -218,10 +218,10 @@ function cartao(p: Personagem, naLista = false): string {
     ? `<span class="chip equip">${esc(e.nome)}<button type="button" data-desequipar="${esc(e.nome)}" data-id="${p.id}" aria-label="Remover ${esc(e.nome)}">×</button></span>`
     : `<span class="chip equip">${esc(e.nome)}</span>`);
   return `
-    <div class="cartao ${p.estaVivo() ? "" : "morto"}" data-id="${p.id}" tabindex="0">
+    <div class="cartao ${p.estaVivo() ? "" : "morto"}${naLista ? " na-lista" : ""}" data-id="${p.id}" ${naLista ? "" : `tabindex="0"`}>
       <img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt="">
       <div>
-      <strong>${p.id > 0 ? `#${p.id} ` : ""}${esc(p.nome)}</strong> <span class="classe">${p.classe}</span> <span class="nivel" title="Nível">Nv ${p.nivel}</span>
+      <strong>${p.id > 0 ? `#${p.id} ` : ""}${esc(p.nome)}</strong> <span class="classe">${p.classe}</span> <span class="nivel" title="Nível">Nv&nbsp;${p.nivel}</span>
       <div class="stats"><span>Vida ${p.vida}/${p.vidaMaxima}</span></div>
       <div class="barra" role="progressbar" aria-label="Vida" aria-valuemin="0" aria-valuemax="${p.vidaMaxima}" aria-valuenow="${p.vida}"><div style="width:${porcentagem}%"></div></div>
       <div class="stats"><span>Ataque ${p.ataque}</span>${p.defesa ? `<span>Defesa ${p.defesa}</span>` : ""}</div>
@@ -230,7 +230,8 @@ function cartao(p: Personagem, naLista = false): string {
       ${efeitos.length || equipamentos.length ? `<div class="chips">${[...efeitos, ...equipamentos].join("")}</div>` : ""}
       <small>${p.descricaoHabilidade} (custo ${p.custoHabilidade})</small>
       </div>
-      ${ficha(p)}
+      ${naLista ? `<button type="button" class="ver-ficha" data-ficha="${p.id}" aria-expanded="false" aria-controls="ficha-${p.id}">Ver ficha completa</button>` : ""}
+      ${ficha(p, naLista)}
       ${naLista ? talentos(p) + botoesEscolha(p) + gerenciar(p) : ""}
     </div>`;
 }
@@ -250,10 +251,10 @@ function gerenciar(p: Personagem): string {
   const cheio = p.equipamentos.length >= MAX_EQUIPAMENTOS;
   return `<div class="gerenciar">
     <select class="equipar" data-id="${p.id}" aria-label="Equipar ${esc(p.nome)}" ${cheio ? "disabled" : ""}>
-      <option value="">${cheio ? `Máx. ${MAX_EQUIPAMENTOS} equipamentos` : "Equipar…"}</option>
+      <option value="">${cheio ? `Máx. ${MAX_EQUIPAMENTOS} equipamentos` : livres.length ? "Equipar item…" : "Sem itens livres"}</option>
       ${livres.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.raridade !== "comum" ? ` [${e.raridade}]` : ""} (${e.descricao()})</option>`).join("")}
     </select>
-    <button type="button" class="secundario" data-linha="${p.id}" title="Posição no modo equipes">${p.linha === "tras" ? "🏹 Retaguarda" : "🛡 Frente"}</button>
+    <button type="button" class="secundario" data-linha="${p.id}" title="Linha no modo equipes: clique para trocar">${p.linha === "tras" ? "🏹 Na retaguarda" : "🛡 Na frente"}</button>
     <button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>
   </div>`;
 }
@@ -439,6 +440,11 @@ function atualizarControles(): void {
   (elemento("auto") as HTMLButtonElement).disabled = parado;
   (elemento("replay") as HTMLButtonElement).disabled = !batalha || gravacoes.length === 0;
   (elemento("compartilhar") as HTMLButtonElement).disabled = !batalha || !lutaAtual;
+  const acabou = !!batalha?.terminou();
+  for (const id of ["rodada", "auto", "fim"]) elemento(id).hidden = acabou;
+  (document.querySelector(".velocidades") as HTMLElement).hidden = acabou;
+  elemento("replay").hidden = elemento("compartilhar").hidden = !acabou;
+  elemento("nova-batalha").hidden = !acabou;
   atualizarComando();
 }
 
@@ -1411,6 +1417,16 @@ function atualizarAjuda(): void {
 // Botões dos cartões: lado, equipamentos e remoção
 elemento("lista").addEventListener("click", evento => {
   const alvo = evento.target as HTMLElement;
+  const verFicha = alvo.closest<HTMLButtonElement>("button[data-ficha]");
+  if (verFicha) {
+    const painel = document.getElementById(`ficha-${verFicha.dataset.ficha}`);
+    if (painel) {
+      painel.hidden = !painel.hidden;
+      verFicha.setAttribute("aria-expanded", String(!painel.hidden));
+      verFicha.textContent = painel.hidden ? "Ver ficha completa" : "Esconder ficha";
+    }
+    return;
+  }
   const talento = alvo.closest<HTMLButtonElement>("button[data-talento]");
   if (talento) {
     try {
@@ -1619,3 +1635,24 @@ atualizarPrevia();
 desenharLista();
 abrirLinkDeLuta();
 window.addEventListener("hashchange", abrirLinkDeLuta);
+
+// Depois da luta: volta para a montagem sem perder a escalação
+elemento("nova-batalha").addEventListener("click", () => {
+  pararAuto();
+  elemento("arena").hidden = true;
+  const montar = document.querySelector<HTMLElement>(".montar");
+  montar?.scrollIntoView({ behavior: movimentoReduzido() ? "auto" : "smooth", block: "start" });
+  elemento("iniciar").focus({ preventScroll: true });
+});
+
+// "2 jogadores" só faz sentido quando o lado A também é controlado
+function sincronizarJogadores(): void {
+  const controlar = elemento("controlar") as HTMLInputElement;
+  const dois = elemento("dois-jogadores") as HTMLInputElement;
+  dois.disabled = !controlar.checked && valor("modo") !== "draft";
+  if (dois.disabled) dois.checked = false;
+  elemento("campo-dois").classList.toggle("inativo", dois.disabled);
+}
+elemento("controlar").addEventListener("change", sincronizarJogadores);
+elemento("modo").addEventListener("change", sincronizarJogadores);
+sincronizarJogadores();
