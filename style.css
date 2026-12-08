@@ -658,7 +658,7 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 .marcadores .intencao { padding: 0 5px; border-radius: 999px; background: rgb(0 0 0 / 0.35); color: #fff; white-space: nowrap; }
 
 /* Talentos e formação no cartão */
-.talento-escolha { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; padding: 6px; border: 1px dashed var(--destaque); border-radius: 8px; }
+.talento-escolha { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; padding: 6px; border: 1px dashed var(--destaque); border-radius: 8px; }
 .talento-escolha > span { width: 100%; font-weight: 700; font-size: 0.8rem; }
 .talento-escolha button { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 140px; text-align: left; }
 .talento-escolha small { font-weight: 400; color: var(--texto-2); }
