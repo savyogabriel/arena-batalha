@@ -17,6 +17,18 @@ export class Carteira {
     ganhar(quantia) {
         this._moedas += Math.max(0, Math.floor(quantia));
     }
+    // Saque de chefe: entra de graça (ignora se já tiver)
+    receber(item) {
+        if (this.possui(item))
+            return false;
+        this._itens.add(item.nome);
+        return true;
+    }
+    gastar(quantia) {
+        if (this._moedas < quantia)
+            throw new SaldoInsuficienteError(quantia, this._moedas);
+        this._moedas -= quantia;
+    }
     possui(item) {
         return item.raridade === "comum" || this._itens.has(item.nome);
     }

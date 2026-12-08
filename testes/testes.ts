@@ -47,6 +47,10 @@ import { Campanha, CAMADAS } from "../src/modelo/Campanha.js";
 import { registrarNoBestiario, Bestiario } from "../src/modelo/Bestiario.js";
 import { TIPOS, criarPersonagem } from "../src/modelo/Fabrica.js";
 import { PROTECAO_RETAGUARDA } from "../src/modelo/batalhas/Batalha.js";
+import { Jornada, ATOS, ETAPAS, contratar } from "../src/modelo/Jornada.js";
+import { HEROIS, heroiPronto } from "../src/modelo/Herois.js";
+import { GolemDeBasalto, CondeSangrento, Devorador } from "../src/modelo/Chefes.js";
+import { GrupoInvalidoError, RecrutamentoInvalidoError, JornadaInvalidaError } from "../src/modelo/Erros.js";
 
 let falhas = 0;
 
@@ -740,6 +744,66 @@ teste("Propriedade: o mesmo replay (semente + decisões) dá o mesmo resultado",
     };
     esperar(rodar() === rodar(), `semente ${semente} não repetiu`);
   }
+});
+
+// ---------- Jornada ----------
+
+teste("Jornada: o grupo exige o protagonista, sem repetidos e com no máximo 3", () => {
+  const roster = [new Guerreiro(1, "Eu"), new Mago(2, "M"), new Arqueiro(3, "A"), new Ninja(4, "N")];
+  const j = new Jornada(1);
+  j.definirGrupo([1, 2, 3], roster);
+  esperar(j.grupo.length === 3, "grupo de 3 deveria valer");
+  esperarErro(() => j.definirGrupo([2, 3], roster), GrupoInvalidoError);
+  esperarErro(() => j.definirGrupo([1, 2, 3, 4], roster), GrupoInvalidoError);
+  esperarErro(() => j.definirGrupo([1, 1], roster), GrupoInvalidoError);
+  esperarErro(() => j.definirGrupo([1, 99], roster), GrupoInvalidoError);
+});
+
+teste("Jornada: vitória avança etapa, derrota repete, chefe abre o próximo ato e recruta", () => {
+  const j = new Jornada(1);
+  j.concluirEtapa(false);
+  esperar(j.etapa === 0, "derrota não deveria avançar");
+  for (let i = 0; i < ETAPAS.length - 1; i++) j.concluirEtapa(true);
+  esperar(j.noChefe, "depois de 3 vitórias vem o chefe");
+  esperar(j.inimigos()[0] instanceof GolemDeBasalto, "o chefe do ato 1 é o golem");
+  const r = j.concluirEtapa(true);
+  esperar(r.atoVencido === 1 && j.numeroDoAto === 2 && j.etapa === 0, "chefe vencido abre o ato 2");
+  esperar(r.recrutado?.id === HEROIS.find(h => h.origem.tipo === "jornada" && h.origem.ato === 1)!.id, "o chefe liberta o herói do ato");
+});
+
+teste("Jornada: vencer o chefe final conclui e não aceita mais lutas", () => {
+  const j = Jornada.carregar({ protagonista: 1, ato: ATOS.length, etapa: ETAPAS.length - 1, grupo: [1], concluida: false });
+  esperar(j.inimigos()[0] instanceof Devorador, "o último chefe é o Devorador");
+  esperar(j.concluirEtapa(true).jornadaCompleta && j.concluida && j.atosVencidos === ATOS.length, "jornada deveria terminar");
+  esperarErro(() => j.inimigos(), JornadaInvalidaError);
+});
+
+teste("Chefes: a couraça do golem segura metade do dano acima de 60% da vida", () => {
+  const g = new GolemDeBasalto(-1);
+  const antes = g.vida;
+  g.receberDano(40);
+  esperar(antes - g.vida < 40 && antes - g.vida >= 15, `couraça deveria reduzir o golpe (tirou ${antes - g.vida})`);
+});
+
+teste("Chefes: o conde recupera vida ao atacar", () => {
+  const c = new CondeSangrento(-1);
+  c.receberDano(60);
+  const ferido = c.vida;
+  c.atacar(new Guerreiro(1, "G"));
+  esperar(c.vida > ferido, "o conde deveria se curar com o golpe");
+});
+
+teste("Taverna: contrata com moedas e recusa repetido, bloqueado ou herói da jornada", () => {
+  const thorin = heroiPronto(111)!, merlin = heroiPronto(113)!, brienne = heroiPronto(101)!;
+  const carteira = new Carteira(500);
+  const roster: Personagem[] = [];
+  const p = contratar(thorin, carteira, roster, 1);
+  esperar(carteira.moedas === 500 - 60 && p.nivel === thorin.nivel, "deveria cobrar e chegar no nível do herói");
+  roster.push(p);
+  esperarErro(() => contratar(thorin, carteira, roster, 1), RecrutamentoInvalidoError);
+  esperarErro(() => contratar(merlin, carteira, roster, 1), RecrutamentoInvalidoError);
+  esperarErro(() => contratar(brienne, carteira, roster, 5), RecrutamentoInvalidoError);
+  esperarErro(() => contratar(merlin, new Carteira(10), roster, 2), SaldoInsuficienteError);
 });
 
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);

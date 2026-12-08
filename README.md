@@ -97,6 +97,17 @@ jogador (ex.: habilidade sem energia) não gasta o turno.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
+## 🆕 Novidades da versão 6: a Jornada
+
+- **Jornada, o modo principal** (`src/modelo/Jornada.ts`): o jogador **cadastra o seu herói** no início e atravessa 5 atos (3 lutas + 1 chefe cada) até o chefe final. Derrota repete a etapa; vitória avança. Níveis e recrutas ficam salvos.
+- **Grupo de até 3 heróis**: o protagonista vai sempre; os outros são escolhidos antes de cada luta (`GrupoInvalidoError`).
+- **Chefes com mecânicas próprias** (`src/modelo/Chefes.ts`, herdam de `Chefe` e sobrescrevem `receberDano`, `atacar` ou `efeitoHabilidade`): Golem de Basalto (couraça), Morgrana (veneno + silêncio), Conde Vlador (rouba vida), Ignis (queimadura + escudo de escamas) e Vorthak, o Devorador (três fases).
+- **Heróis prontos** (`src/modelo/Herois.ts`): cada chefe vencido liberta um herói; outros são contratados com moedas na **Taverna** da Vila, liberados conforme o ato alcançado (`RecrutamentoInvalidoError`).
+- **Duelo de lendas**: qualquer classe ou herói pronto no nível máximo (10), contra a IA ou outro jogador. Não altera o elenco.
+- **Modos livres**: duelo, equipes, sobrevivência, campal, torneio, torre, expedição roguelite, draft e desafio diário continuam, com o cadastro de personagens.
+- Mais 7 itens raros/épicos, 2 lendários, saque de chefe e 11 novas conquistas (atos, grupo completo, sem baixas, taverna e outras).
+- O save passou para a versão 2 (começo novo).
+
 ## 🆕 Novidades da versão 5
 
 - **Talentos** (`Talentos.ts`): nos níveis 3, 6 e 9 o herói escolhe 1 de 2 passivas (Força bruta ou Vigor, Vampirismo ou Regeneração, Pele de ferro ou Adrenalina). `TalentoInvalidoError`.

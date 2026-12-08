@@ -39,6 +39,7 @@ export const CARGA_ULTIMATE = 100;
 export const VIDA_POR_NIVEL = 8;
 export const ATAQUE_POR_NIVEL = 2;
 export const ENERGIA_INICIAL = 30;
+export const NIVEL_MAXIMO = 10; // usado no duelo livre: todos lutam no auge
 
 // Posição na formação (modo equipes): quem está atrás sofre menos de golpes corpo a corpo
 export type Linha = "frente" | "tras";

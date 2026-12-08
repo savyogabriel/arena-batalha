@@ -15,11 +15,12 @@
     if (t) document.documentElement.dataset.tema = t;
   </script>
 </head>
-<body data-pagina="arena">
+<body data-pagina="jornada">
   <header class="topo">
     <h1>Arena de Batalha</h1>
     <nav class="navegacao" aria-label="Páginas do jogo">
-      <a id="nav-arena" href="#arena" aria-current="page"><span>Arena</span></a>
+      <a id="nav-jornada" href="#jornada" aria-current="page"><span>Jornada</span></a>
+      <a id="nav-arena" href="#arena"><span>Modos livres</span></a>
       <a id="nav-vila" href="#vila"><span>Vila</span></a>
     </nav>
     <div class="topo-acoes">
@@ -101,18 +102,18 @@
 
   <main class="layout">
     <section class="painel montar" aria-labelledby="t-montar">
-      <h2 id="t-montar" tabindex="-1">Montar batalha</h2>
+      <h2 id="t-montar" tabindex="-1">Modos livres</h2>
       <div class="opcoes-batalha">
         <div class="campo">
           <label for="modo">Modo</label>
           <select id="modo">
-            <option value="duelo">Duelo</option>
+            <option value="duelo">Duelo de lendas</option>
             <option value="equipes">Equipes</option>
             <option value="sobrevivencia">Sobrevivência</option>
             <option value="campal">Batalha campal</option>
             <option value="torneio">Torneio</option>
             <option value="torre">Torre</option>
-            <option value="campanha">Campanha (roguelite)</option>
+            <option value="campanha">Expedição (roguelite)</option>
             <option value="draft">Draft</option>
             <option value="desafio">Desafio diário</option>
           </select>
@@ -148,6 +149,7 @@
           <p id="motivo-ia" class="ajuda motivo" hidden></p>
         </fieldset>
       </div>
+      <div id="painel-duelo" class="modo-especial" hidden></div>
       <div id="painel-campanha" class="modo-especial" hidden></div>
       <div id="painel-draft" class="modo-especial" hidden></div>
       <div id="painel-desafio" class="modo-especial" hidden></div>
@@ -203,6 +205,14 @@
 
   </main>
 
+  <main id="jornada" class="jornada" aria-labelledby="t-jornada">
+    <div class="jornada-cabeca">
+      <h2 id="t-jornada" tabindex="-1">Jornada</h2>
+      <p class="vila-sub">Cinco atos até o Devorador. Monte o grupo, vença os chefes, liberte heróis.</p>
+    </div>
+    <div id="jornada-conteudo"></div>
+  </main>
+
   <main id="vila" class="vila" aria-labelledby="t-vila">
     <div class="vila-cabeca">
       <div id="vila-panorama" class="vila-panorama"></div>
@@ -217,6 +227,10 @@
       <section id="painel-loja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-loja" tabindex="0" hidden>
         <p class="ajuda">Itens comuns são grátis. Raros e épicos custam moedas, que você ganha lutando. Depois de comprar, equipe pelo cartão do personagem.</p>
         <div id="loja" class="loja"></div>
+      </section>
+      <section id="painel-taverna" class="lugar-painel" role="tabpanel" aria-labelledby="aba-taverna" tabindex="0" hidden>
+        <p class="ajuda">Mercenários lutam por moedas; os heróis da jornada só chegam libertados por vocês. Quanto mais longe na jornada, mais gente aparece aqui.</p>
+        <div id="taverna"></div>
       </section>
       <section id="painel-forja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-forja" tabindex="0" hidden>
         <p class="ajuda">Funda 3 itens raros num épico, ou 2 épicos num lendário (com uma passiva única). Os itens usados somem.</p>

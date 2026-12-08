@@ -736,8 +736,10 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 /* Janela de RPG: sempre escura, como a tela da luta, nos dois temas */
 :root { --janela: #1b1830; --janela-2: #262143; --janela-borda: #f4efff; --janela-texto: #f4efff; --janela-texto-2: #b9b0d6; }
 
-body[data-pagina="arena"] .vila { display: none; }
-body[data-pagina="vila"] .arena, body[data-pagina="vila"] .layout { display: none; }
+body:not([data-pagina="vila"]) .vila,
+body:not([data-pagina="jornada"]) .jornada,
+body:not([data-pagina="arena"]) .layout,
+body[data-pagina="vila"] .arena { display: none; }
 
 /* Navegação Arena | Vila no topo */
 .topo { flex-wrap: wrap; }
@@ -894,4 +896,75 @@ body[data-pagina="vila"] .vila { animation: cortina 520ms cubic-bezier(0.16, 1, 
   .panorama *, .conquistas .icone { animation: none !important; }
   .panorama .estrela { opacity: 0.8; }
 }
-h2[tabindex="-1"]:focus { outline: none; }
+[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus { outline: none; }
+
+/* ================= Jornada: a página principal ================= */
+.jornada { display: grid; gap: 16px; }
+body[data-pagina="jornada"] .jornada { animation: cortina 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+.jornada-cabeca { padding: 16px clamp(12px, 2.5vw, 20px); background: var(--janela); border: 4px solid #14111f; border-radius: 4px; }
+.jornada-cabeca h2 { margin: 0 0 4px; color: #fff8e6; font-size: clamp(1.2rem, 3vw, 1.6rem); }
+
+/* Mapa dos atos: uma trilha de cinco paradas */
+.mapa-atos { list-style: none; margin: 0; padding: 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+  background: var(--janela); border: 2px solid var(--janela-borda); border-radius: 6px;
+  box-shadow: inset 0 0 0 2px var(--janela), inset 0 0 0 3px #5a5290; color: var(--janela-texto); position: relative; }
+.ato { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center; border-radius: 4px; }
+.ato + .ato::before { /* trilha pontilhada entre as paradas */
+  content: ""; position: absolute; top: 46px; right: calc(100% - 4px); width: 14px; height: 2px;
+  background: repeating-linear-gradient(90deg, #5a5290 0 3px, transparent 3px 6px); }
+.ato .sprite { width: 48px; height: 54px; image-rendering: pixelated; }
+.ato b { font-family: var(--fonte-titulo); font-weight: 400; font-size: 0.78rem; line-height: 1.25; color: #fff8e6; }
+.ato small { color: var(--janela-texto-2); font-size: 0.72rem; }
+.ato-numero { font-family: var(--fonte-titulo); font-size: 0.68rem; color: #f6d36b; }
+.ato.bloqueado .sprite { filter: brightness(0) opacity(0.45); }
+.ato.bloqueado b { color: var(--janela-texto-2); }
+.ato.vencido .sprite { filter: grayscale(1) opacity(0.6); }
+.ato.vencido .ato-numero::after { content: " ✓"; color: #7fdc8a; }
+.ato.atual { background: linear-gradient(180deg, #3a3170, transparent); }
+.ato.atual .sprite { animation: respirar 1.2s steps(2, end) infinite; }
+@media (max-width: 720px) {
+  .mapa-atos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 132px; overflow-x: auto; }
+}
+
+.jornada-corpo { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .jornada-corpo { grid-template-columns: minmax(340px, 440px) 1fr; } }
+.ato-atual { display: grid; gap: 10px; }
+.ato-atual:focus-visible { outline-offset: 4px; }
+.ato-atual > p { margin: 0; }
+.ato-regiao { font-size: 0.8rem; color: var(--texto-2); }
+.etapas { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; counter-reset: etapa; }
+.etapas li { padding: 6px 4px 8px; text-align: center; font-size: 0.75rem; color: var(--texto-2); border-bottom: 4px solid var(--trilho); }
+.etapas li.feita { color: var(--texto); border-color: var(--vida); }
+.etapas li.atual { color: var(--texto); font-weight: 700; border-color: var(--botao); }
+.proxima-luta { padding: 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel-2); }
+.proxima-luta .subtitulo { margin-top: 0; font-family: var(--fonte-titulo); font-weight: 400; color: var(--texto); }
+.inimigos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.inimigos li { display: flex; align-items: center; gap: 10px; }
+.inimigos .sprite { width: 40px; height: 45px; image-rendering: pixelated; }
+.inimigos small { display: block; color: var(--texto-2); }
+.inimigos li.chefe .sprite { width: 56px; height: 63px; }
+.inimigos li.chefe b { color: var(--perigo); }
+.mecanica { margin: 8px 0 0; font-size: 0.85rem; }
+.grupo-jornada .contagem { font-size: 0.8rem; color: var(--texto-2); }
+.grupo-jornada .cartoes { margin-top: 12px; }
+.selo-protagonista { font-size: 0.8rem; font-weight: 700; color: var(--destaque); }
+
+/* Criação do herói que abre a jornada */
+.nova-jornada { max-width: 760px; }
+.nj-form { display: grid; gap: 12px; margin-top: 12px; }
+@media (min-width: 640px) { .nj-form { grid-template-columns: auto 1fr; } .nj-form > p, .nj-form > button { grid-column: 1 / -1; } }
+
+/* Taverna */
+.recrutas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.recruta { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel); }
+.recruta .sprite { width: 56px; height: 63px; flex: none; image-rendering: pixelated; }
+.recruta p { margin: 6px 0 10px; font-size: 0.85rem; }
+.recruta .titulo-heroi { display: block; color: var(--texto-2); font-style: italic; }
+.recruta.oculto .sprite { filter: brightness(0) opacity(0.5); }
+.recruta.obtido { border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda)); }
+
+/* Duelo de lendas */
+.duelo-lendas .canto { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.duelo-lendas .sprite.grande { width: 64px; height: 72px; image-rendering: pixelated; }
+.duelo-lendas small { color: var(--texto-2); }
+@media (prefers-reduced-motion: reduce) { body[data-pagina="jornada"] .jornada, .ato.atual .sprite { animation: none !important; } }

@@ -88,3 +88,21 @@ export class SaveInvalidoError extends Error {
         this.name = "SaveInvalidoError";
     }
 }
+export class GrupoInvalidoError extends Error {
+    constructor(motivo) {
+        super(`Grupo inválido: ${motivo}`);
+        this.name = "GrupoInvalidoError";
+    }
+}
+export class RecrutamentoInvalidoError extends Error {
+    constructor(motivo) {
+        super(`Recrutamento: ${motivo}`);
+        this.name = "RecrutamentoInvalidoError";
+    }
+}
+export class JornadaInvalidaError extends Error {
+    constructor(motivo) {
+        super(`Jornada: ${motivo}`);
+        this.name = "JornadaInvalidaError";
+    }
+}

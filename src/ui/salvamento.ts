@@ -6,9 +6,11 @@ import { equipamentoPorNome } from "../modelo/Equipamento.js";
 import { Linha } from "../modelo/Personagem.js";
 import { Bestiario } from "../modelo/Bestiario.js";
 import { SaveInvalidoError } from "../modelo/Erros.js";
+import { JornadaSalva } from "../modelo/Jornada.js";
 import { Aparencia, aparencias } from "./sprites.js";
 
-const CHAVE = "arena-batalha:save:v1";
+// v2: a jornada virou o modo principal; o progresso da v1 não é lido (começo novo)
+const CHAVE = "arena-batalha:save:v2";
 
 type PersonagemSalvo = {
   tipo: string; id: number; nome: string; nivel: number; xp: number; equipamentos: string[];
@@ -17,15 +19,17 @@ type PersonagemSalvo = {
 type Save = {
   personagens: PersonagemSalvo[]; moedas: number; itens: string[]; conquistas: string[]; melhorAndar: number;
   bestiario?: Bestiario; desafios?: { [data: string]: number }; campanhasVencidas?: number;
+  jornada?: JornadaSalva | null; contratou?: boolean;
 };
 
 export type Progresso = {
   carteira: Carteira; conquistas: Set<string>; melhorAndar: number;
   bestiario: Bestiario; desafios: { [data: string]: number }; campanhasVencidas: number;
+  jornada: JornadaSalva | null; contratou: boolean;
 };
 
 export function progressoVazio(): Progresso {
-  return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0 };
+  return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0, jornada: null, contratou: false };
 }
 
 function montarSave(jogo: Jogo, progresso: Progresso): Save {
@@ -42,6 +46,8 @@ function montarSave(jogo: Jogo, progresso: Progresso): Save {
     bestiario: progresso.bestiario,
     desafios: progresso.desafios,
     campanhasVencidas: progresso.campanhasVencidas,
+    jornada: progresso.jornada,
+    contratou: progresso.contratou,
   };
 }
 
@@ -69,6 +75,8 @@ function aplicarSave(jogo: Jogo, save: Save): Progresso {
     bestiario: save.bestiario ?? {},
     desafios: save.desafios ?? {},
     campanhasVencidas: save.campanhasVencidas ?? 0,
+    jornada: save.jornada ?? null,
+    contratou: !!save.contratou,
   };
 }
 
@@ -90,7 +98,7 @@ export function apagarSave(): void {
 }
 
 export function exportarSave(jogo: Jogo, progresso: Progresso): string {
-  return JSON.stringify({ formato: "arena-batalha", versao: 1, ...montarSave(jogo, progresso) }, null, 2);
+  return JSON.stringify({ formato: "arena-batalha", versao: 2, ...montarSave(jogo, progresso) }, null, 2);
 }
 
 // Confere o arquivo e substitui o save do navegador; a página recarrega depois

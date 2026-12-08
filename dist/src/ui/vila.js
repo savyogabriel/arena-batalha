@@ -47,6 +47,10 @@ const ICONES = {
         "....kSSk....", "...kSkkSk...", ".kkbk..kbkk.", ".kbk....kbk.", "kGk......kGk", "kk........kk"],
     vila: [".....kk.....", "....krrk....", "...krrrrk...", "..krrrrrrk..", ".krrrrrrrrk.", "kkkkkkkkkkkk",
         ".kBBBBBBBBk.", ".kBBBBBBBBk.", ".kBkkBBkkBk.", ".kBkGBBkbBk.", ".kBkkBBkbBk.", "kkkkkkkkkkkk"],
+    taverna: ["............", "..kkkkkk....", ".kwwwwwwk...", ".kGGGGGGkkk.", ".kgGGGGgk.k.", ".kgGGGGgk.k.",
+        ".kgGgGGgk.k.", ".kgGgGGgkkk.", ".kgGgGGgk...", ".kggGggggk..", "..kkkkkkk...", "............"],
+    jornada: ["....kk......", "...kGGk.....", "...kGgk.....", "....kk......", "...kbk..kk..", "..kbk..kGk..",
+        ".kbk..kgk...", "kbk..kGk....", ".k..kgk..kk.", "...kGk..kGGk", "..kgk...kGgk", "..kk.....kk."],
     cadeado: ["............", "....kkkk....", "...kSSSSk...", "...kSkkSk...", "...kSkkSk...", "..kkkkkkkk..",
         "..kGGGGGGk..", "..kGgkkgGk..", "..kGgkkgGk..", "..kggggggk..", "..kkkkkkkk..", "............"],
 };
@@ -63,6 +67,9 @@ const ABAS = [
     { id: "loja", nome: "Loja", lugar: "Empório do Tobias", npc: "Tobias, o mercador", classe: "Bardo",
         aparencia: { pele: "media", cabelo: "careca", corCabelo: "preto", roupa: "tunica", corRoupa: "dourado" },
         fala: "Bem-vindo, aventureiro! Os comuns eu dou de graça. Raros e épicos, só com moeda suada." },
+    { id: "taverna", nome: "Taverna", lugar: "Taverna do Javali Torto", npc: "Dona Marta", classe: "Bardo",
+        aparencia: { pele: "media", cabelo: "coque", corCabelo: "castanho", roupa: "tunica", corRoupa: "vermelho" },
+        fala: "Senta, que a sopa é boa e os mercenários também. Os melhores só aparecem pra quem já foi longe." },
     { id: "forja", nome: "Forja", lugar: "Bigorna da Brasa", npc: "Brasa, a ferreira", classe: "Guerreiro",
         aparencia: { pele: "escura", cabelo: "coque", corCabelo: "ruivo", roupa: "armadura", corRoupa: "cinza" },
         fala: "Três raros viram um épico. Dois épicos? Aí sai lenda. O que entra no fogo não volta." },
@@ -80,13 +87,14 @@ const ABAS = [
         fala: "Cem duelos por par, sem item nem nível. Aqui se descobre quem está forte demais." },
 ];
 const PREDIOS = [
-    { aba: "loja", x: 10, w: 40, h: 26, parede: "#c9a36b", teto: "#b8312f" },
-    { aba: "forja", x: 60, w: 40, h: 24, parede: "#6f6878", teto: "#3a3452",
-        extra: `<rect x="88" y="34" width="5" height="12" fill="#3a3452"/><g class="fumaca"><rect x="89" y="30" width="3" height="3"/><rect x="90" y="26" width="2" height="2"/><rect x="88" y="23" width="2" height="2"/></g>` },
-    { aba: "conquistas", x: 110, w: 56, h: 30, parede: "#e8dcc0", teto: "#2f5fb8",
-        extra: `<rect x="137" y="10" width="1" height="12" fill="#14111f"/><rect class="bandeira" x="138" y="10" width="8" height="5" fill="#e0a526"/>` },
-    { aba: "bestiario", x: 176, w: 38, h: 22, parede: "#8a5a32", teto: "#2f8f4a" },
-    { aba: "grimorio", x: 222, w: 30, h: 36, parede: "#9d93b4", teto: "#6a3fa0" },
+    { aba: "loja", x: 6, w: 34, h: 26, parede: "#c9a36b", teto: "#b8312f" },
+    { aba: "forja", x: 48, w: 34, h: 24, parede: "#6f6878", teto: "#3a3452",
+        extra: `<rect x="72" y="34" width="5" height="12" fill="#3a3452"/><g class="fumaca"><rect x="73" y="30" width="3" height="3"/><rect x="74" y="26" width="2" height="2"/><rect x="72" y="23" width="2" height="2"/></g>` },
+    { aba: "conquistas", x: 92, w: 46, h: 30, parede: "#e8dcc0", teto: "#2f5fb8",
+        extra: `<rect x="114" y="16" width="1" height="12" fill="#14111f"/><rect class="bandeira" x="115" y="16" width="8" height="5" fill="#e0a526"/>` },
+    { aba: "taverna", x: 146, w: 38, h: 26, parede: "#9a6a3a", teto: "#6b3e1f" },
+    { aba: "bestiario", x: 194, w: 30, h: 22, parede: "#8a5a32", teto: "#2f8f4a" },
+    { aba: "grimorio", x: 232, w: 24, h: 36, parede: "#9d93b4", teto: "#6a3fa0" },
 ];
 function panorama() {
     const CHAO = 70;
@@ -101,8 +109,8 @@ function panorama() {
         corpo += `<g class="predio" data-aba="${p.aba}">${p.extra ?? ""}<rect x="${p.x}" y="${topo}" width="${p.w}" height="${p.h}" fill="${p.parede}"/>${teto}${janelas}${porta}${placa}</g>`;
     }
     // Campo de treino: cerca e alvo, sem prédio
-    corpo += `<g class="predio" data-aba="treino"><rect x="262" y="58" width="52" height="2" fill="#6b3e1f"/><rect x="262" y="64" width="52" height="2" fill="#6b3e1f"/>` +
-        [262, 275, 288, 301, 312].map(x => `<rect x="${x}" y="55" width="2" height="15" fill="#4a2a14"/>`).join("") +
+    corpo += `<g class="predio" data-aba="treino"><rect x="264" y="58" width="50" height="2" fill="#6b3e1f"/><rect x="264" y="64" width="50" height="2" fill="#6b3e1f"/>` +
+        [264, 276, 288, 300, 312].map(x => `<rect x="${x}" y="55" width="2" height="15" fill="#4a2a14"/>`).join("") +
         `<rect x="284" y="46" width="2" height="24" fill="#4a2a14"/><g transform="translate(279 36)">${pixels(ICONES.treino)}</g></g>`;
     const estrelas = [[20, 8], [52, 14], [96, 6], [150, 4], [196, 12], [240, 5], [292, 10], [310, 22], [70, 22]]
         .map(([x, y], i) => `<rect class="estrela" style="--i:${i}" x="${x}" y="${y}" width="1" height="1"/>`).join("");
@@ -112,8 +120,8 @@ function panorama() {
     <polygon class="morro" points="0,60 40,44 90,56 150,40 210,54 260,42 320,56 320,80 0,80"/>
     ${corpo}
     <rect class="chao" y="70" width="320" height="10"/>
-    <g class="tocha"><rect x="104" y="58" width="2" height="12" fill="#4a2a14"/><rect class="chama" x="103" y="54" width="4" height="4"/></g>
-    <g class="tocha"><rect x="170" y="58" width="2" height="12" fill="#4a2a14"/><rect class="chama" x="169" y="54" width="4" height="4"/></g>
+    <g class="tocha"><rect x="86" y="58" width="2" height="12" fill="#4a2a14"/><rect class="chama" x="85" y="54" width="4" height="4"/></g>
+    <g class="tocha"><rect x="188" y="58" width="2" height="12" fill="#4a2a14"/><rect class="chama" x="187" y="54" width="4" height="4"/></g>
   </svg>`;
 }
 // ---------- Montagem e navegação ----------
@@ -173,7 +181,7 @@ function montar() {
       <h2 class="lugar">${icone(a.id, "pixel lugar-icone")}${a.lugar}</h2>${divisor()}`);
     }
     document.querySelectorAll("[data-divisor]").forEach(el => { el.outerHTML = divisor(); });
-    for (const [nome, el] of [["arena", $("nav-arena")], ["vila", $("nav-vila")]])
+    for (const [nome, el] of [["jornada", $("nav-jornada")], ["arena", $("nav-arena")], ["vila", $("nav-vila")]])
         el.insertAdjacentHTML("afterbegin", icone(nome, "pixel nav-icone"));
     const lista = $("vila-abas");
     lista.addEventListener("click", e => {
@@ -216,26 +224,23 @@ function montar() {
     new MutationObserver(copiar).observe(contagem, { childList: true, characterData: true, subtree: true });
     copiar();
 }
+const PAGINAS = { jornada: ["t-jornada", "Jornada"], arena: ["t-montar", "Modos livres"], vila: ["t-vila", "Vila"] };
 function rotear() {
     const h = location.hash;
-    const vila = h.startsWith("#vila");
+    // #vila/..., #arena (e links de luta, #painel-...) e o resto cai na jornada, a página principal
+    const pagina = h.startsWith("#vila") ? "vila"
+        : h.startsWith("#arena") || h.startsWith("#luta=") || h.startsWith("#painel-") ? "arena" : "jornada";
     const antes = document.body.dataset.pagina;
-    const pagina = vila ? "vila" : "arena";
     document.body.dataset.pagina = pagina;
-    $("nav-arena").toggleAttribute("aria-current", !vila);
-    $("nav-vila").toggleAttribute("aria-current", vila);
-    if (vila) {
-        const pedida = h.split("/")[1];
-        abrirAba(pedida || abaAtual);
-        document.title = "Vila · Arena de Batalha";
-    }
-    else {
-        document.title = "Arena de Batalha 2.0";
-    }
+    for (const p of Object.keys(PAGINAS))
+        $(`nav-${p}`).toggleAttribute("aria-current", p === pagina);
+    if (pagina === "vila")
+        abrirAba(h.split("/")[1] || abaAtual);
+    document.title = `${PAGINAS[pagina][1]} · Arena de Batalha`;
     if (antes && antes !== pagina) {
         tocarSom("pagina");
         window.scrollTo({ top: 0 });
-        $(vila ? "t-vila" : "t-montar").focus({ preventScroll: true });
+        $(PAGINAS[pagina][0]).focus({ preventScroll: true });
     }
 }
 montar();

@@ -5,9 +5,10 @@ import { Carteira } from "../modelo/Loja.js";
 import { equipamentoPorNome } from "../modelo/Equipamento.js";
 import { SaveInvalidoError } from "../modelo/Erros.js";
 import { aparencias } from "./sprites.js";
-const CHAVE = "arena-batalha:save:v1";
+// v2: a jornada virou o modo principal; o progresso da v1 não é lido (começo novo)
+const CHAVE = "arena-batalha:save:v2";
 export function progressoVazio() {
-    return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0 };
+    return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0, jornada: null, contratou: false };
 }
 function montarSave(jogo, progresso) {
     return {
@@ -23,6 +24,8 @@ function montarSave(jogo, progresso) {
         bestiario: progresso.bestiario,
         desafios: progresso.desafios,
         campanhasVencidas: progresso.campanhasVencidas,
+        jornada: progresso.jornada,
+        contratou: progresso.contratou,
     };
 }
 export function salvar(jogo, progresso) {
@@ -55,6 +58,8 @@ function aplicarSave(jogo, save) {
         bestiario: save.bestiario ?? {},
         desafios: save.desafios ?? {},
         campanhasVencidas: save.campanhasVencidas ?? 0,
+        jornada: save.jornada ?? null,
+        contratou: !!save.contratou,
     };
 }
 // Devolve null se não houver nada salvo (ou se o save estiver corrompido)
@@ -75,7 +80,7 @@ export function apagarSave() {
     localStorage.removeItem(CHAVE);
 }
 export function exportarSave(jogo, progresso) {
-    return JSON.stringify({ formato: "arena-batalha", versao: 1, ...montarSave(jogo, progresso) }, null, 2);
+    return JSON.stringify({ formato: "arena-batalha", versao: 2, ...montarSave(jogo, progresso) }, null, 2);
 }
 // Confere o arquivo e substitui o save do navegador; a página recarrega depois
 export function importarSave(texto) {

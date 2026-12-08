@@ -1,4 +1,5 @@
 import { Jogo } from "../modelo/Jogo.js";
+import { NIVEL_MAXIMO } from "../modelo/Personagem.js";
 import { Duelo } from "../modelo/batalhas/Duelo.js";
 import { BatalhaEquipes } from "../modelo/batalhas/BatalhaEquipes.js";
 import { Sobrevivencia } from "../modelo/batalhas/Sobrevivencia.js";
@@ -12,6 +13,9 @@ import { opcoesDoNivel, talentoPorId } from "../modelo/Talentos.js";
 import { COMBOS } from "../modelo/Combos.js";
 import { Campanha, ICONES_NO, CAMADAS } from "../modelo/Campanha.js";
 import { Draft } from "../modelo/Draft.js";
+import { Jornada, ATOS, ETAPAS, TAMANHO_DO_GRUPO, contratar } from "../modelo/Jornada.js";
+import { HEROIS, heroiPronto, criarHeroiPronto } from "../modelo/Herois.js";
+import { TIPOS } from "../modelo/Fabrica.js";
 import { gerarDesafio, hoje, pontuarDesafio, REGRAS } from "../modelo/Desafio.js";
 import { registrarNoBestiario } from "../modelo/Bestiario.js";
 import { criarPersonagem } from "../modelo/Fabrica.js";
@@ -29,7 +33,7 @@ import { observar, gravar } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar } from "./cena.js";
 import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique } from "./som.js";
 import { salvar, carregar, apagarSave, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
-import { icone } from "./vila.js";
+import { icone, divisor } from "./vila.js";
 import "./sons-interface.js";
 import { fotografar, animarDiferencas, destacarVencedores, animarEntrada } from "./animacoes.js";
 // ---------- Estado ----------
@@ -53,10 +57,12 @@ let iaAtual = "agressiva";
 let lutaAtual = null; // ficha da luta, para o link de replay
 let filaDoLink = []; // decisões a refazer numa luta aberta por link
 let campanha = null;
+let jornada = null; // o modo principal
 let draft = null;
 let desafioAtual = null;
 let diarioCampanha = [];
 function guardar() {
+    progresso.jornada = jornada?.dados() ?? null;
     salvar(jogo, progresso);
 }
 // ---------- Utilidades ----------
@@ -191,7 +197,7 @@ function ficha(p, naLista = false) {
     <p><b>Efeitos:</b> ${lista(efeitos)}</p>
   </div>`;
 }
-function cartao(p, naLista = false) {
+function cartao(p, naLista = false, naJornada = false) {
     const porcentagem = (p.vida / p.vidaMaxima) * 100;
     const efeitos = [
         ...(p.defendendo ? [`<span class="chip" title="Recebe metade do dano até o próximo turno">🛡 Defendendo</span>`] : []),
@@ -215,7 +221,7 @@ function cartao(p, naLista = false) {
       </div>
       ${naLista ? `<button type="button" class="ver-ficha" data-ficha="${p.id}" aria-expanded="false" aria-controls="ficha-${p.id}">Ver ficha completa</button>` : ""}
       ${ficha(p, naLista)}
-      ${naLista ? talentos(p) + botoesEscolha(p) + gerenciar(p) : ""}
+      ${naLista ? talentos(p) + (naJornada ? botaoDoGrupo(p) : botoesEscolha(p)) + gerenciar(p, naJornada) : ""}
     </div>`;
 }
 // Escolha de talento nos níveis 3, 6 e 9
@@ -228,7 +234,7 @@ function talentos(p) {
     ${opcoesDoNivel(n).map(t => `<button type="button" class="secundario" data-talento="${t.id}" data-id="${p.id}" title="${esc(t.descricao)}">${t.icone} ${esc(t.nome)}<small>${esc(t.descricao)}</small></button>`).join("")}
   </div>`).join("");
 }
-function gerenciar(p) {
+function gerenciar(p, naJornada = false) {
     const livres = progresso.carteira.disponiveis().filter(e => !p.equipamentos.some(x => x.nome === e.nome));
     const cheio = p.equipamentos.length >= MAX_EQUIPAMENTOS;
     return `<div class="gerenciar">
@@ -237,7 +243,7 @@ function gerenciar(p) {
       ${livres.map(e => `<option value="${esc(e.nome)}">${esc(e.nome)}${e.raridade !== "comum" ? ` [${e.raridade}]` : ""} (${e.descricao()})</option>`).join("")}
     </select>
     <button type="button" class="secundario" data-linha="${p.id}" title="Linha no modo equipes: clique para trocar">${p.linha === "tras" ? "🏹 Na retaguarda" : "🛡 Na frente"}</button>
-    <button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>
+    ${naJornada ? "" : `<button type="button" class="remover" data-remover="${p.id}" title="Remover ${esc(p.nome)} do cadastro">Remover</button>`}
   </div>`;
 }
 // Nome curto de cada lado conforme o modo, usado nos botões dos cartões
@@ -261,7 +267,7 @@ function idsDoLado(lado) {
 }
 function botoesEscolha(p) {
     const [papelA, papelB] = papeis[valor("modo")];
-    if (!papelA)
+    if (!papelA || valor("modo") === "duelo")
         return "";
     const botao = (lado, papel) => {
         const ativo = idsDoLado(lado).includes(String(p.id));
@@ -283,6 +289,7 @@ function desenharLista() {
     desenharSinergias(a, b);
     if (valor("modo") === "campanha" && !campanha)
         desenharCampanha();
+    desenharJornada();
 }
 // Sinergias que a escalação atual ativaria (só no modo equipes)
 function desenharSinergias(a, b) {
@@ -629,7 +636,7 @@ function comecarLuta(cfg) {
         contexto = cfg.contexto;
         iaAtual = cfg.ia;
         filaDoLink = [...(cfg.decisoes ?? [])];
-        lutaAtual = cfg.contexto === "campanha" ? null : {
+        lutaAtual = cfg.contexto === "campanha" || cfg.contexto === "jornada" ? null : {
             v: 1, modo, semente: cfg.semente, ia: cfg.ia, arena: cfg.arena, pers: cfg.personalidades, regra: cfg.regra?.id,
             ctrlA: cfg.controlarA, ctrlB: cfg.controlarB, a: fichaA, b: modo === "torre" ? [] : fichaB, dec: [],
         };
@@ -654,13 +661,14 @@ function comecarLuta(cfg) {
         montarCena(elemento("palco"), cenaA, cenaB, arena.chave);
         elemento("arena").hidden = false;
         elemento("estatisticas").hidden = true;
-        const rotulo = { normal: "", campanha: " · Campanha", draft: " · Draft", desafio: " · Desafio diário", link: " · Replay de link" }[cfg.contexto];
+        const rotulo = { normal: "", jornada: " · Jornada", duelo: " · Duelo de lendas", campanha: " · Expedição", draft: " · Draft", desafio: " · Desafio diário", link: " · Replay de link" }[cfg.contexto];
         elemento("titulo-arena").textContent = `Arena: ${nova.nome}${rotulo} · ${arena.nome} · IA ${cfg.personalidades ? "com personalidades" : nova.estrategia.nome.toLowerCase()}${cfg.controlarB ? " · 2 jogadores" : controlar ? " · você no comando" : ""}`;
         elemento("info-arena").textContent = (cfg.regra ? `${cfg.regra.icone} Regra do dia: ${cfg.regra.descricao} ` : "") + `${arena.nome}: ${arena.descricao}` +
             (arena.poder ? ` Poder (${arena.poder.icone} ${arena.poder.nome}): ${arena.poder.descricao}` : "") +
             (nova instanceof BatalhaEquipes && (nova.sinergias[0].length || nova.sinergias[1].length)
                 ? ` Sinergias ativas: ${[...nova.sinergias[0], ...nova.sinergias[1]].map(s => s.nome).join(", ")}.` : "");
         elemento("resultado").textContent = "";
+        elemento("nova-batalha").textContent = cfg.contexto === "jornada" ? "Voltar à jornada" : "Montar nova batalha";
         elemento("log").innerHTML = "";
         desenharArena([]);
         animarEntrada(elemento("participantes"));
@@ -872,6 +880,25 @@ function encerrarBatalha() {
         }
         desenharCampanha();
     }
+    // Jornada: avança a etapa (ou fica para tentar de novo), recruta e dá o saque do chefe
+    let atoVencido = null;
+    if (contexto === "jornada" && jornada) {
+        const r = jornada.concluirEtapa(venceuA);
+        moedas += r.moedas;
+        linhas.unshift(...r.mensagens.map(esc));
+        if (r.atoVencido) {
+            atoVencido = r.atoVencido;
+            const livres = itensDaLoja().filter(i => !progresso.carteira.possui(i));
+            const saque = livres.length ? sortear(livres) : null;
+            if (saque && progresso.carteira.receber(saque))
+                linhas.unshift(`🎁 Saque do chefe: ${esc(saque.nome)} (${saque.raridade}).`);
+            if (r.recrutado)
+                recrutar(r.recrutado, "jornada");
+        }
+        if (r.jornadaCompleta)
+            progresso.campanhasVencidas++;
+    }
+    const dueloLendario = contexto === "duelo" && venceuA;
     // Desafio diário: guarda a melhor pontuação do dia
     let desafioVencido = false;
     if (contexto === "desafio" && desafioAtual) {
@@ -891,14 +918,18 @@ function encerrarBatalha() {
     progresso.carteira.ganhar(moedas);
     linhas.unshift(`🪙 +${moedas} moedas`);
     elemento("recompensas").innerHTML = `<ul>${linhas.map(l => `<li>${l}</li>`).join("")}</ul>` +
-        (contexto === "campanha" ? `<p><a href="#painel-campanha" class="botao-link">🗺 Voltar ao mapa da jornada</a></p>` : "");
+        (contexto === "campanha" ? `<p><a href="#painel-campanha" class="botao-link">🗺 Voltar ao mapa da expedição</a></p>` : "") +
+        (contexto === "jornada" ? `<p><a href="#jornada-ato" class="botao-link" data-voltar-jornada>🗺 Voltar à jornada</a></p>` : "");
     tocarSom(b.empatou() ? "derrota" : venceuA ? "vitoria" : "derrota");
     desenharEstatisticas();
     checarConquistas({
         modo: modoAtual, ladoA: ladoAAtual, ladoB: ladoBAtual, vencedores,
         controlada: ladoAAtual.some(p => b.controlado(p)), andaresVencidos: andares, campeao,
         ia: iaAtual, campanhaVencida, desafioVencido, hotseat: ladoBAtual.some(p => b.controlado(p)),
+        dueloLendario, ...(contexto === "jornada" ? { modo: "jornada" } : {}),
     });
+    if (atoVencido || contexto === "jornada")
+        desenharJornada();
     desenharBestiario();
     guardar();
     desenharLista();
@@ -912,6 +943,10 @@ function checarConquistas(parcial) {
         itensEpicos: progresso.carteira.itens.filter(n => equipamentoPorNome(n)?.raridade === "épico").length,
         itensLendarios: progresso.carteira.itens.filter(n => equipamentoPorNome(n)?.raridade === "lendário").length,
         talentos: Math.max(0, ...jogo.personagens.map(p => p.talentos.length)),
+        atosVencidos: jornada?.atosVencidos ?? 0,
+        herois: jogo.personagens.length,
+        contratou: progresso.contratou,
+        itensComprados: progresso.carteira.itens.length,
         ...parcial,
     };
     const novas = novasConquistas(resumo, progresso.conquistas);
@@ -1160,6 +1195,332 @@ elemento("painel-campanha").addEventListener("click", evento => {
     }
     desenharCampanha();
 });
+// ---------- Jornada (modo principal) ----------
+const COMANDAR_JORNADA = "arena-batalha:comandar-jornada";
+function proximoId() {
+    return Math.max(0, ...jogo.personagens.filter(p => p.id < 100).map(p => p.id)) + 1;
+}
+function atoAlcancado() {
+    return jornada ? (jornada.concluida ? ATOS.length : jornada.numeroDoAto) : 1;
+}
+function botaoDoGrupo(p) {
+    if (!jornada)
+        return "";
+    if (p.id === jornada.protagonista)
+        return `<div class="escolher"><span class="selo-protagonista">★ Seu herói: sempre vai junto</span></div>`;
+    const no = jornada.grupo.includes(p.id);
+    return `<div class="escolher"><button type="button" class="escolha lado-a" data-grupo="${p.id}" aria-pressed="${no}">${no ? "✓ No grupo" : "Levar no grupo"}</button></div>`;
+}
+// Herói pronto entra no elenco (vindo da jornada ou da taverna)
+function recrutar(h, origem) {
+    if (jogo.personagens.some(p => p.id === h.id))
+        return;
+    jogo.cadastrar(criarHeroiPronto(h));
+    aparencias.set(h.id, h.visual);
+    if (origem === "jornada") {
+        tocarSom("talento");
+        mostrarToast(`${h.nome} se junta a vocês!`, `${h.classe}, ${h.titulo}. Já pode ir no grupo.`, "sucesso");
+    }
+}
+function formularioDeHeroi() {
+    const opcoes = (campo) => Object.keys(OPCOES[campo]).map(o => `<option>${o}</option>`).join("");
+    return `<section class="nova-jornada painel">
+    <h3 class="lugar">Crie o seu herói</h3>
+    <p class="ajuda">Ele abre a jornada e vai em toda luta. No caminho até o Devorador, outros heróis se juntam ao grupo.</p>
+    <form id="nj-form" class="nj-form">
+      <div class="editor-sprite">
+        <img id="nj-previa" class="sprite grande" alt="Prévia do seu herói" src="">
+        <button type="button" id="nj-sortear" class="secundario">Sortear visual</button>
+      </div>
+      <div class="grade-campos">
+        <div class="campo"><label for="nj-nome">Nome</label><input id="nj-nome" type="text" required maxlength="18" pattern=".*\\S.*" placeholder="Ex.: Aelin"></div>
+        <div class="campo"><label for="nj-classe">Classe</label><select id="nj-classe">${TIPOS.map(t => `<option>${t}</option>`).join("")}</select></div>
+        ${CAMPOS.map(c => `<div class="campo"><label for="nj-${c}">${{ pele: "Pele", cabelo: "Cabelo", corCabelo: "Cor do cabelo", roupa: "Roupa", corRoupa: "Cor da roupa" }[c]}</label><select id="nj-${c}" data-aparencia="${c}">${opcoes(c)}</select></div>`).join("")}
+      </div>
+      <p id="nj-classe-info" class="ajuda"></p>
+      <button type="submit" class="primario largo">Começar a jornada</button>
+    </form>
+  </section>`;
+}
+function aparenciaDaJornada() {
+    const a = {};
+    for (const c of CAMPOS)
+        a[c] = valor(`nj-${c}`);
+    return a;
+}
+function atualizarPreviaJornada() {
+    const img = document.getElementById("nj-previa");
+    if (!img)
+        return;
+    img.src = spriteURL(aparenciaDaJornada(), valor("nj-classe"));
+    const amostra = criarPersonagem(valor("nj-classe"), 0, "x");
+    elemento("nj-classe-info").textContent = `${amostra.classe}: vida ${amostra.vidaMaxima}, ataque ${amostra.ataque}. ${amostra.descricaoHabilidade}`;
+}
+function mapaDosAtos(j) {
+    return `<ol class="mapa-atos" aria-label="Atos da jornada">${ATOS.map(a => {
+        const estado = a.numero < j.numeroDoAto || j.concluida ? "vencido" : a.numero === j.numeroDoAto ? "atual" : "bloqueado";
+        const chefe = a.chefe(-1);
+        return `<li class="ato ${estado}" ${estado === "atual" ? `aria-current="step"` : ""}>
+      <span class="ato-numero">Ato ${a.numero}</span>
+      <img class="sprite" src="${spriteURL(aparenciaDe(-900 - a.numero), "Chefe")}" alt="">
+      <b>${estado === "bloqueado" ? "???" : esc(a.nome)}</b>
+      <small>${estado === "bloqueado" ? "Ainda não descoberto" : `${esc(a.regiao)} · ${esc(chefe.nome)}`}</small>
+      <span class="visualmente-oculto">${{ vencido: "vencido", atual: "atual", bloqueado: "bloqueado" }[estado]}</span>
+    </li>`;
+    }).join("")}</ol>`;
+}
+function desenharJornada() {
+    const alvo = document.getElementById("jornada-conteudo");
+    if (!alvo)
+        return;
+    const j = jornada;
+    if (!j) {
+        alvo.innerHTML = formularioDeHeroi();
+        atualizarPreviaJornada();
+        return;
+    }
+    const ato = j.ato;
+    const grupo = j.grupo.map(id => jogo.personagens.find(p => p.id === id)).filter((p) => !!p);
+    const elenco = [...jogo.personagens].sort((a, b) => (a.id === j.protagonista ? -1 : b.id === j.protagonista ? 1 : 0));
+    const comandar = localStorage.getItem(COMANDAR_JORNADA) !== "0";
+    let painelAto;
+    if (j.concluida) {
+        painelAto = `<section id="jornada-ato" class="ato-atual concluida painel" tabindex="-1">
+      <h3 class="lugar">A jornada está completa</h3>
+      <p>O Devorador caiu e o mundo respira de novo. Seus heróis guardam cada nível que ganharam.</p>
+      <p class="ajuda">Jornadas completas: ${progresso.campanhasVencidas}. Comece outra com o mesmo herói (os inimigos continuam do tamanho de antes; o seu grupo, não).</p>
+      <button type="button" class="primario" data-jornada="recomecar">Nova jornada com o mesmo grupo</button>
+    </section>`;
+    }
+    else {
+        const inimigos = j.inimigos();
+        const chefe = j.noChefe ? inimigos[0] : null;
+        const recruta = HEROIS.find(h => h.origem.tipo === "jornada" && h.origem.ato === ato.numero);
+        const etapas = ETAPAS.map((nome, i) => `<li class="${i < j.etapa ? "feita" : i === j.etapa ? "atual" : ""}">${i === ETAPAS.length - 1 ? "👑 " : ""}${nome}</li>`).join("");
+        painelAto = `<section id="jornada-ato" class="ato-atual painel" tabindex="-1">
+      <p class="ato-regiao">Ato ${ato.numero} · ${esc(ato.regiao)} · arena ${esc(arenaPorChave(ato.arena).nome)}</p>
+      <h3 class="lugar">${esc(ato.nome)}</h3>
+      <p>${esc(ato.descricao)}</p>
+      <ol class="etapas" aria-label="Etapas do ato">${etapas}</ol>
+      <div class="proxima-luta">
+        <h4 class="subtitulo">${chefe ? `Chefe: ${esc(chefe.nome)}, ${esc(chefe.titulo)}` : `Próxima luta: ${j.nomeDaEtapa}`}</h4>
+        <ul class="inimigos">${inimigos.map(p => `<li${p === chefe ? ` class="chefe"` : ""}><img class="sprite" src="${spriteURL(aparenciaDe(p.id), p.classe)}" alt=""><span><b>${esc(p.nome)}</b> ${p.classe} · Nv ${p.nivel}<small>Vida ${p.vidaMaxima} · Ataque ${p.ataque}</small></span></li>`).join("")}</ul>
+        ${chefe ? `<p class="mecanica"><b>Como ele luta:</b> ${esc(chefe.descricaoHabilidade)} Na metade da vida, entra em fúria.</p>` : ""}
+        ${recruta && chefe ? `<p class="ajuda">Ao vencer, <b>${esc(recruta.nome)}</b> (${recruta.classe}) se junta a vocês.</p>` : ""}
+      </div>
+      <label class="checar"><input type="checkbox" id="jornada-comandar" ${comandar ? "checked" : ""}> Eu comando o grupo (escolho as ações de cada turno)</label>
+      <button type="button" class="primario largo" data-jornada="lutar">⚔ Enfrentar: ${chefe ? esc(chefe.nome) : j.nomeDaEtapa}</button>
+    </section>`;
+    }
+    alvo.innerHTML = `${mapaDosAtos(j)}
+    <div class="jornada-corpo">
+      ${painelAto}
+      <section class="grupo-jornada painel" aria-labelledby="t-grupo">
+        <div class="cabecalho-lista">
+          <h3 id="t-grupo" class="lugar">Seu grupo <span class="contagem">${grupo.length}/${TAMANHO_DO_GRUPO}</span></h3>
+          <p class="ajuda">Escolha quem luta. Novos heróis chegam vencendo chefes ou na <a href="#vila/taverna">taverna da Vila</a>.</p>
+        </div>
+        <div id="jornada-grupo" class="cartoes">${elenco.map(p => cartao(p, true, true)).join("")}</div>
+      </section>
+    </div>`;
+    alvo.querySelectorAll("#jornada-grupo .cartao").forEach(c => c.classList.toggle("em-a", j.grupo.includes(Number(c.dataset.id))));
+}
+function lutarNaJornada() {
+    const j = jornada;
+    if (!j)
+        return;
+    const ids = j.grupo.filter(id => jogo.personagens.some(p => p.id === id));
+    j.definirGrupo(ids, jogo.personagens);
+    const originaisDaLuta = new Map();
+    const ladoA = ids.map(id => {
+        const original = jogo.buscar(id);
+        const copia = original.clonar();
+        originaisDaLuta.set(copia, original);
+        return copia;
+    });
+    const ato = j.ato;
+    comecarLuta({
+        modo: "equipes", ladoA, ladoB: j.inimigos(), originais: originaisDaLuta,
+        ia: j.noChefe ? "dificil" : ato.numero >= 3 ? "oportunista" : "agressiva", arena: ato.arena,
+        controlarA: localStorage.getItem(COMANDAR_JORNADA) !== "0", controlarB: false, personalidades: !j.noChefe && ato.numero >= 2,
+        semente: novaSemente(), contexto: "jornada",
+    });
+}
+const conteudoJornada = elemento("jornada-conteudo");
+conteudoJornada.addEventListener("click", evento => {
+    const alvo = evento.target;
+    if (alvo.closest(".cartao") && !alvo.closest("[data-grupo]")) {
+        cliqueNoCartao(evento);
+        return;
+    }
+    const botao = alvo.closest("button");
+    if (!botao || !jornada) {
+        if (botao?.id === "nj-sortear") {
+            for (const c of CAMPOS) {
+                const s = elemento(`nj-${c}`);
+                s.selectedIndex = Math.floor(Math.random() * s.options.length);
+            }
+            atualizarPreviaJornada();
+        }
+        return;
+    }
+    try {
+        if (botao.dataset.grupo) {
+            const id = Number(botao.dataset.grupo);
+            const atual = jornada.grupo;
+            jornada.definirGrupo(atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id], jogo.personagens);
+            guardar();
+        }
+        else if (botao.dataset.jornada === "lutar") {
+            lutarNaJornada();
+            return;
+        }
+        else if (botao.dataset.jornada === "recomecar") {
+            const anterior = jornada;
+            jornada = new Jornada(anterior.protagonista);
+            jornada.definirGrupo(anterior.grupo.filter(id => jogo.personagens.some(p => p.id === id)), jogo.personagens);
+            guardar();
+        }
+    }
+    catch (e) {
+        mostrarErro(e);
+    }
+    desenharJornada();
+});
+conteudoJornada.addEventListener("change", evento => {
+    const alvo = evento.target;
+    if (alvo.id === "jornada-comandar") {
+        localStorage.setItem(COMANDAR_JORNADA, alvo.checked ? "1" : "0");
+        return;
+    }
+    if (alvo.closest(".cartao")) {
+        trocaNoCartao(evento);
+        return;
+    }
+    if (alvo.id === "nj-classe" || alvo.dataset.aparencia)
+        atualizarPreviaJornada();
+});
+conteudoJornada.addEventListener("submit", evento => {
+    evento.preventDefault();
+    try {
+        const id = proximoId();
+        const heroi = jogo.criar(valor("nj-classe"), id, valor("nj-nome").trim());
+        aparencias.set(id, aparenciaDaJornada());
+        jornada = new Jornada(heroi.id);
+        guardar();
+        tocarSom("iniciar");
+        mostrarToast(`${heroi.nome} parte em jornada!`, "Ato 1: as Minas de Ferrobruto.", "sucesso");
+        desenharJornada();
+        desenharLista();
+        desenharTaverna();
+        document.getElementById("jornada-ato")?.focus();
+    }
+    catch (e) {
+        mostrarErro(e);
+    }
+});
+// ---------- Taverna (Vila) ----------
+function desenharTaverna() {
+    const ato = atoAlcancado();
+    const cartaoHeroi = (h) => {
+        const tem = jogo.personagens.some(p => p.id === h.id);
+        const o = h.origem;
+        let acao;
+        if (tem)
+            acao = `<span class="selo-protagonista">✓ No seu elenco</span>`;
+        else if (o.tipo === "jornada")
+            acao = `<span class="ajuda">Liberte no ato ${o.ato} da jornada</span>`;
+        else if (o.aPartirDoAto > ato)
+            acao = `<button type="button" class="secundario" disabled>Chega no ato ${o.aPartirDoAto}</button>`;
+        else
+            acao = `<button type="button" class="primario" data-contratar="${h.id}">Contratar · 🪙 ${o.preco}</button>`;
+        const oculto = !tem && o.tipo === "jornada";
+        return `<li class="recruta${tem ? " obtido" : ""}${oculto ? " oculto" : ""}">
+      <img class="sprite" src="${spriteURL(h.visual, h.classe)}" alt="">
+      <div><b>${oculto ? "???" : esc(h.nome)}</b> <span class="classe">${h.classe}</span> <span class="nivel">Nv&nbsp;${h.nivel}</span>
+        <small class="titulo-heroi">${oculto ? "Alguém espera ser libertado." : esc(h.titulo)}</small>
+        ${oculto ? "" : `<p>${esc(h.historia)}</p>`}
+        ${acao}</div></li>`;
+    };
+    elemento("taverna").innerHTML = `<h3 class="subtitulo">Mercenários</h3><ul class="recrutas">${HEROIS.filter(h => h.origem.tipo === "taverna").map(cartaoHeroi).join("")}</ul>
+    ${divisor()}
+    <h3 class="subtitulo">Heróis da jornada</h3><ul class="recrutas">${HEROIS.filter(h => h.origem.tipo === "jornada").map(cartaoHeroi).join("")}</ul>`;
+}
+elemento("taverna").addEventListener("click", evento => {
+    const botao = evento.target.closest("button[data-contratar]");
+    if (!botao)
+        return;
+    try {
+        const h = heroiPronto(Number(botao.dataset.contratar));
+        const p = contratar(h, progresso.carteira, jogo.personagens, atoAlcancado());
+        jogo.cadastrar(p);
+        aparencias.set(h.id, h.visual);
+        progresso.contratou = true;
+        tocarSom("moeda");
+        mostrarToast(`${h.nome} foi contratado!`, "Leve no grupo da jornada ou use nos modos livres.", "sucesso");
+        guardar();
+        checarConquistas({});
+        atualizarMoedas();
+        desenharTaverna();
+        desenharLista();
+    }
+    catch (e) {
+        mostrarErro(e);
+    }
+});
+// ---------- Duelo de lendas ----------
+const escolhasDuelo = { a: "classe:Guerreiro", b: "classe:Mago" };
+function lutadorLendario(escolha, id) {
+    const [tipo, valorEscolha] = escolha.split(":");
+    const h = tipo === "heroi" ? heroiPronto(Number(valorEscolha)) : undefined;
+    const p = criarPersonagem(h ? h.classe : valorEscolha, id, h ? h.nome : `${valorEscolha} lendário`);
+    // No auge: nível máximo e o primeiro talento de cada nível
+    p.definirProgresso(NIVEL_MAXIMO, 0, [3, 6, 9].map(n => opcoesDoNivel(n)[0].id));
+    if (h)
+        aparencias.set(id, h.visual);
+    else
+        aparencias.delete(id);
+    return p;
+}
+function desenharDuelo() {
+    const opcoes = (atual) => `<optgroup label="Classes">${TIPOS.map(t => `<option value="classe:${t}" ${atual === `classe:${t}` ? "selected" : ""}>${t}</option>`).join("")}</optgroup>
+    <optgroup label="Heróis">${HEROIS.map(h => `<option value="heroi:${h.id}" ${atual === `heroi:${h.id}` ? "selected" : ""}>${esc(h.nome)} (${h.classe})</option>`).join("")}</optgroup>`;
+    const lado = (l, id, rotulo) => {
+        const p = lutadorLendario(escolhasDuelo[l], id);
+        return `<div class="canto canto-${l}">
+      <label for="duelo-${l}">${rotulo}</label>
+      <img class="sprite grande" src="${spriteURL(aparenciaDe(id), p.classe)}" alt="">
+      <select id="duelo-${l}" data-duelo="${l}">${opcoes(escolhasDuelo[l])}</select>
+      <small>Nv ${p.nivel} · Vida ${p.vidaMaxima} · Ataque ${p.ataque}</small>
+    </div>`;
+    };
+    elemento("painel-duelo").innerHTML = `<h3 class="subtitulo">Duelo de lendas</h3>
+    <div class="placar duelo-lendas">${lado("a", -201, "Lutador 1")}<span class="versus" aria-hidden="true">VS</span>${lado("b", -202, "Lutador 2")}</div>
+    <p class="ajuda">Todos no nível ${NIVEL_MAXIMO}, com os talentos de força, vampirismo e pele de ferro. Não muda o seu elenco nem a jornada.</p>
+    <button type="button" class="primario largo" data-duelo="lutar">⚔ Duelar</button>`;
+}
+elemento("painel-duelo").addEventListener("change", evento => {
+    const s = evento.target;
+    if (s.dataset.duelo === "a" || s.dataset.duelo === "b") {
+        escolhasDuelo[s.dataset.duelo] = s.value;
+        desenharDuelo();
+    }
+});
+elemento("painel-duelo").addEventListener("click", evento => {
+    if (!evento.target.closest("[data-duelo=lutar]"))
+        return;
+    try {
+        comecarLuta({
+            modo: "duelo", ladoA: [lutadorLendario(escolhasDuelo.a, -201)], ladoB: [lutadorLendario(escolhasDuelo.b, -202)], originais: new Map(),
+            ia: valor("ia"), arena: valor("arena-escolha"), controlarA: elemento("controlar").checked,
+            controlarB: elemento("dois-jogadores").checked,
+            personalidades: false, semente: novaSemente(), contexto: "duelo",
+        });
+    }
+    catch (e) {
+        mostrarErro(e);
+    }
+});
 // ---------- Draft ----------
 const NIVEL_GERADO = 3;
 // Lutadores criados na hora (draft e desafio): IDs negativos não colidem com o cadastro
@@ -1380,17 +1741,17 @@ function abrirLinkDeLuta() {
 }
 // ---------- Eventos da interface ----------
 const ajudas = {
-    duelo: ["Dois personagens lutam entre si.", "ID do lutador 1", "ID do lutador 2"],
+    duelo: [`Duelo de lendas: qualquer classe ou herói, todos no nível máximo (${NIVEL_MAXIMO}), contra a IA ou outro jogador.`, "ID do lutador 1", "ID do lutador 2"],
     equipes: ["Duas equipes se enfrentam.", "IDs da equipe A (ex.: 1,2)", "IDs da equipe B (ex.: 3,4)"],
     sobrevivencia: ["Um herói enfrenta inimigos, um de cada vez, e recupera 20 de vida a cada vitória.", "ID do herói", "IDs dos inimigos (ex.: 2,3,4)"],
     campal: ["Todos contra todos: o último de pé vence. Escolha 3 ou mais lutadores.", "IDs dos lutadores (ex.: 1,2,3,4)", ""],
     torneio: ["Chave eliminatória: duelos um a um; quem vence volta com a vida cheia. Escolha 4 ou 8 lutadores.", "IDs da chave (ex.: 1,2,3,4)", ""],
     torre: [`Um herói sobe ${ANDARES_DA_TORRE} andares; a cada 5 há um chefe. Cada andar vencido rende moedas.`, "ID do herói", ""],
-    campanha: ["Roguelite: escolha caminhos num mapa, colete relíquias e enfrente o chefe sem recuperar a vida entre as lutas.", "ID do herói", ""],
+    campanha: ["Expedição roguelite: escolha caminhos num mapa, colete relíquias e enfrente o chefe sem recuperar a vida entre as lutas.", "ID do herói", ""],
     draft: ["Banam e escolham classes alternadamente; depois as equipes se enfrentam.", "", ""],
     desafio: ["Um desafio novo por dia, igual para todos, com uma regra maluca.", "", ""],
 };
-const MODOS_ESPECIAIS = ["campanha", "draft", "desafio"];
+const MODOS_ESPECIAIS = ["duelo", "campanha", "draft", "desafio"];
 function atualizarAjuda() {
     const modo = valor("modo");
     const [texto, a, b] = ajudas[modo];
@@ -1404,7 +1765,7 @@ function atualizarAjuda() {
     if (umLado(modo))
         elemento("lado-b").value = "";
     // Draft e desafio criam os próprios lutadores; a campanha só precisa do herói
-    elemento("placar").hidden = modo === "draft" || modo === "desafio";
+    elemento("placar").hidden = modo === "draft" || modo === "desafio" || modo === "duelo";
     elemento("iniciar").hidden = MODOS_ESPECIAIS.includes(modo);
     elemento("campo-dois").hidden = !(["duelo", "equipes", "sobrevivencia", "draft"].includes(modo));
     elemento("dica-formacao").hidden = !["equipes", "draft", "desafio"].includes(modo);
@@ -1416,9 +1777,11 @@ function atualizarAjuda() {
         desenharDraft();
     if (modo === "desafio")
         desenharDesafio();
+    if (modo === "duelo")
+        desenharDuelo();
 }
-// Botões dos cartões: lado, equipamentos e remoção
-elemento("lista").addEventListener("click", evento => {
+// Botões dos cartões: lado, equipamentos e remoção (lista da arena e grupo da jornada)
+function cliqueNoCartao(evento) {
     const alvo = evento.target;
     const verFicha = alvo.closest("button[data-ficha]");
     if (verFicha) {
@@ -1500,8 +1863,9 @@ elemento("lista").addEventListener("click", evento => {
         elemento(`lado-${outro}`).value = idsDoLado(outro).filter(i => i !== id).join(",");
     }
     desenharLista();
-});
-elemento("lista").addEventListener("change", evento => {
+}
+elemento("lista").addEventListener("click", cliqueNoCartao);
+function trocaNoCartao(evento) {
     const select = evento.target.closest("select.equipar");
     if (!select || !select.value)
         return;
@@ -1513,7 +1877,8 @@ elemento("lista").addEventListener("change", evento => {
         mostrarErro(e);
     }
     desenharLista();
-});
+}
+elemento("lista").addEventListener("change", trocaNoCartao);
 ["lado-a", "lado-b"].forEach(id => elemento(id).addEventListener("input", desenharLista));
 function aplicarTema(tema) {
     document.documentElement.dataset.tema = tema;
@@ -1602,22 +1967,11 @@ function atualizarAjudaArena() {
 elemento("arena-escolha").addEventListener("change", atualizarAjudaArena);
 elemento("tipo").innerHTML = Jogo.TIPOS.map(t => `<option>${t}</option>`).join("");
 const salvo = carregar(jogo);
-if (salvo && jogo.personagens.length) {
+// Começo novo: sem personagens de exemplo; o primeiro herói nasce na jornada
+if (salvo)
     progresso = salvo;
-}
-else {
-    if (salvo)
-        progresso = salvo;
-    // Personagens de exemplo
-    jogo.criar("Guerreiro", 1, "Thorin");
-    jogo.criar("Mago", 2, "Merlin");
-    jogo.criar("Arqueiro", 3, "Legolas");
-    jogo.criar("Vampiro", 4, "Drácula");
-    jogo.criar("Ninja", 5, "Hanzo");
-    jogo.criar("Curandeiro", 6, "Aurora");
-    jogo.criar("Paladino", 7, "Artur");
-    jogo.criar("Necromante", 8, "Morgana");
-}
+if (progresso.jornada && jogo.personagens.some(p => p.id === progresso.jornada.protagonista))
+    jornada = Jornada.carregar(progresso.jornada);
 iniciarAudioNoPrimeiroClique();
 atualizarBotoesSom();
 atualizarMoedas();
@@ -1631,12 +1985,18 @@ atualizarAjudaArena();
 atualizarAjuda();
 atualizarPrevia();
 desenharLista();
+desenharTaverna();
 abrirLinkDeLuta();
 window.addEventListener("hashchange", abrirLinkDeLuta);
 // Depois da luta: volta para a montagem sem perder a escalação
 elemento("nova-batalha").addEventListener("click", () => {
     pararAuto();
     elemento("arena").hidden = true;
+    if (document.body.dataset.pagina === "jornada") {
+        document.getElementById("jornada-ato")?.focus();
+        document.getElementById("jornada-ato")?.scrollIntoView({ behavior: movimentoReduzido() ? "auto" : "smooth", block: "start" });
+        return;
+    }
     const montar = document.querySelector(".montar");
     montar?.scrollIntoView({ behavior: movimentoReduzido() ? "auto" : "smooth", block: "start" });
     elemento("iniciar").focus({ preventScroll: true });

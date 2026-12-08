@@ -50,9 +50,18 @@ export const EQUIPAMENTOS: Equipamento[] = [
   new Equipamento("Machado rúnico", 6, 0, 0, -1, "raro", 80),
   new Equipamento("Lâmina vampírica", 8, 10, 0, 0, "épico", 150),
   new Equipamento("Coroa do rei antigo", 3, 25, 2, 1, "épico", 180),
+  new Equipamento("Arco de teixo", 4, 0, 0, 1, "raro", 75),
+  new Equipamento("Escudo de carvalho", 0, 20, 2, 0, "raro", 85),
+  new Equipamento("Capuz das sombras", 2, 0, 0, 3, "raro", 90),
+  new Equipamento("Talismã da brasa", 3, 10, 1, 0, "raro", 95),
+  new Equipamento("Martelo do trovão", 10, 0, 0, -1, "épico", 190),
+  new Equipamento("Couraça de escamas", 0, 40, 4, -1, "épico", 210),
+  new Equipamento("Botas do vento norte", 2, 0, 1, 6, "épico", 200),
   // Lendários: só por fusão de dois épicos
   new Equipamento("Égide do dragão", 0, 30, 4, 0, "lendário", 0, { regeneracao: 4 }),
   new Equipamento("Lâmina do eclipse", 9, 0, 0, 2, "lendário", 0, { rouboVida: 0.2 }),
+  new Equipamento("Cetro do crepúsculo", 6, 20, 0, 0, "lendário", 0, { energiaInicial: 30 }),
+  new Equipamento("Coração de Ignis", 4, 30, 2, 0, "lendário", 0, { regeneracao: 3 }),
 ];
 
 export const MAX_EQUIPAMENTOS = 2;
