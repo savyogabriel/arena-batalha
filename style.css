@@ -712,7 +712,7 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 }
 
 /* ---- Ajustes de usabilidade ---- */
-.cartao.na-lista { display: grid; grid-template-rows: auto; align-content: start; }
+.cartao.na-lista { display: grid; grid-template-rows: 1fr; align-content: stretch; }
 .cartao .nivel { white-space: nowrap; }
 .gerenciar > button { flex: 1 1 0; font-size: 0.8rem; padding: 4px 8px; }
 .ver-ficha {
