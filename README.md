@@ -35,9 +35,11 @@ Depois de alterar o código, rode `npm run build` antes do commit.
 ## 📜 Descrição
 
 Jogo de batalha em fantasia medieval, feito em TypeScript, HTML e CSS. O jogador cadastra personagens,
-escolhe um modo de batalha e acompanha a luta rodada a rodada. Em cada rodada o sistema decide a ação de
-cada personagem: usa a habilidade especial quando há energia e, se não houver, faz um ataque normal
-(que recupera 10 de energia).
+escolhe um modo de batalha e acompanha a luta rodada a rodada. Em cada rodada a IA decide a ação de
+cada personagem (atacar, usar a habilidade, defender ou soltar a ultimate), ou o próprio jogador decide
+pelos heróis do lado A no modo controlado. Atacar recupera 10 de energia; a habilidade gasta energia.
+Os heróis ganham XP, sobem de nível, juntam moedas para a loja e desbloqueiam conquistas, e tudo fica
+salvo no navegador.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
@@ -45,28 +47,42 @@ cada personagem: usa a habilidade especial quando há energia e, se não houver,
 
 ### Personagens
 
-| Classe | Vida | Ataque | Comportamento |
-|---|---|---|---|
-| Guerreiro | 110 | 14 | Defesa 4 reduz todo dano recebido. Habilidade: golpe pesado (1,5x), custa 20. |
-| Mago | 85 | 10 | Habilidade: bola de fogo (3x), custa 20 de energia. |
-| Arqueiro (novo) | 85 | 14 | 25% de chance de crítico no ataque normal. Habilidade: chuva de flechas (2x), custa 20. |
-| Vampiro (novo) | 100 | 12 | Recupera metade do dano que causa, sem passar da vida máxima. |
-| Ninja (novo) | 80 | 13 | 20% de chance de desviar de qualquer dano. Habilidade: ataca duas vezes. |
-| Curandeiro (novo) | 100 | 12 | Habilidade usada em um aliado: cura 35 de vida. Bênção: regenera 4 de vida por turno. |
+| Classe | Vida | Ataque | Vel. | Comportamento |
+|---|---|---|---|---|
+| Guerreiro | 110 | 14 | 3 | Defesa 4. Golpe pesado (1,5x, 35% de atordoar), custa 20. |
+| Mago | 85 | 10 | 6 | Bola de fogo (3x), queima e tem 30% de chance de silenciar. Custa 20. |
+| Arqueiro | 85 | 14 | 8 | 25% de crítico no ataque normal. Chuva de flechas (2x) que causa sangramento, custa 20. |
+| Vampiro | 100 | 12 | 7 | Recupera metade do dano que causa. Mordida (1,5x); ferido, entra em fúria. Custa 15. |
+| Ninja | 80 | 13 | 9 | 20% de chance de desviar. Sombra: ataca duas vezes e envenena, custa 20. |
+| Curandeiro | 100 | 12 | 5 | Cura 35 de vida em um aliado, custa 15. Bênção: regenera 4 de vida por turno. |
+| Paladino | 130 | 12 | 4 | Defesa 2. Escudo divino (absorve 30) com reflexo de 30%, em um aliado. Custa 20. |
+| Necromante | 95 | 13 | 6 | Maldição (1,5x): veneno, lentidão e roubo de 10 de energia. Custa 20. |
+| Chefe (só na torre) | 160+ | 14+ | 4 | Terremoto (2x e atordoa). Na metade da vida entra em fúria e se cura. |
 
-Todo personagem começa com 30 de energia.
+Todo personagem começa com 30 de energia. Quem tem mais velocidade age primeiro na rodada. Cada classe
+tem vantagem sobre duas outras (+25% de dano; ex.: Guerreiro > Arqueiro > Mago > Guerreiro), e todas têm
+uma **ultimate** (3x o ataque, uma vez por luta) que carrega com o dano causado e recebido. A defesa
+bloqueia no máximo metade de cada golpe. Os números foram ajustados com o simulador de balanceamento.
 
 ### Modos de batalha
 
 - **Duelo**: dois personagens lutam entre si.
 - **Equipes**: dois grupos se enfrentam; o Curandeiro cura o aliado mais ferido.
 - **Sobrevivência**: um herói enfrenta os inimigos um de cada vez e recupera 20 de vida a cada vitória.
+- **Batalha campal**: todos contra todos; o último de pé vence.
+- **Torneio**: chave eliminatória de 4 ou 8; o vencedor de cada duelo volta com a vida cheia.
+- **Torre**: um herói sobe 10 andares gerados, com chefes no 5 e no 10; cada andar rende moedas.
+
+Todo modo pode ser jogado em uma das cinco **arenas** (Coliseu, Vulcão, Templo, Pântano e Tempestade),
+com o **lado A controlado pelo jogador** e em velocidade 1x, 2x ou 4x, com replay no fim.
 
 ### Exceções personalizadas (`src/modelo/Erros.ts`)
 
 `JogadorDuplicadoError`, `JogadorNaoEncontradoError`, `JogadorDerrotadoError`,
-`EnergiaInsuficienteError`, `BatalhaInvalidaError`, `EquipamentoInvalidoError` e `CadastroInvalidoError`. Todas são capturadas com `try/catch` na interface
-e mostradas em uma faixa vermelha no topo da página.
+`EnergiaInsuficienteError`, `BatalhaInvalidaError`, `EquipamentoInvalidoError`, `CadastroInvalidoError`,
+`SaldoInsuficienteError`, `HabilidadeBloqueadaError` e `UltimateIndisponivelError`. Todas são capturadas
+com `try/catch` na interface e mostradas em um aviso no canto da tela. No modo controlado, um erro do
+jogador (ex.: habilidade sem energia) não gasta o turno.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
@@ -74,7 +90,10 @@ e mostradas em uma faixa vermelha no topo da página.
 
 - Sistema de energia: atacar recarrega, a habilidade gasta.
 - Habilidade que atua em aliado (Curandeiro), não só em inimigo.
-- A arena mostra barra de vida, energia e o histórico de cada rodada.
+- A arena mostra barra de vida, energia, carga da ultimate e o histórico de cada rodada, com animações em pixel art.
+- Sinergias de equipe, vantagens de classe e efeitos de status (veneno, queimadura, sangramento, lentidão, fúria, silêncio, reflexo, escudo, atordoamento).
+- Estatísticas pós-luta com MVP e gráfico de vida, 12 conquistas, loja com itens raros e épicos e som 8-bit sintetizado.
+- Simulador que roda milhares de duelos para medir o balanceamento das classes.
 
 <img src="docs/divisor.svg" width="100%" alt="">
 
@@ -124,27 +143,36 @@ classDiagram
         -_vidaMaxima: number
         -_ataque: number
         -_energia: number
+        -_velocidade: number
+        -_nivel: number
+        -_xp: number
+        -_carga: number
         -_efeitos: Efeito[]
         -_equipamentos: Equipavel[]
         +atacar(alvo) string
         #golpear(alvo) string
         +usarHabilidade(alvo) string
         #efeitoHabilidade(alvo) string
+        +usarUltimate(alvo) string
         +defender() string
+        #causarDano(alvo, valor) number
         +receberDano(dano) number
         +curar(valor) number
         +adicionarEfeito(efeito)
         +equipar(item)
         +alvoDeApoio(aliados) Personagem
+        +ganharXp(quantia) number
+        +receberBonus(bonus)
         +estaVivo() boolean
         +clonar() Personagem
     }
-    class Guerreiro { +defesa = 5 }
+    class Guerreiro { +defesa = 4 }
     class Mago
-    class Arqueiro { #golpear(alvo) crítico 30% }
+    class Arqueiro { #golpear(alvo) crítico 25% }
     class Vampiro { -sugar(dano) }
-    class Ninja { +receberDano(dano) esquiva 25% }
-    class Curandeiro { +alvoDeApoio(aliados) }
+    class Ninja { +receberDano(dano) esquiva 20% }
+    class Curandeiro { +alvoDeApoio(aliados) +iniciarTurno() bênção }
+    class Chefe { +faseDois: boolean }
     class Paladino { +alvoDeApoio(aliados) }
     class Necromante
 
@@ -156,6 +184,7 @@ classDiagram
     Personagem <|-- Curandeiro
     Personagem <|-- Paladino
     Personagem <|-- Necromante
+    Personagem <|-- Chefe
 
     class Efeito {
         <<abstract>>
@@ -168,6 +197,11 @@ classDiagram
     Efeito <|-- Queimadura
     Efeito <|-- Atordoado
     Efeito <|-- Escudo
+    Efeito <|-- Sangramento
+    Efeito <|-- Lentidao
+    Efeito <|-- Furia
+    Efeito <|-- Silencio
+    Efeito <|-- Reflexo
     class Escudo { +absorver(dano) number }
 
     class Equipavel {
@@ -176,9 +210,18 @@ classDiagram
         +bonusAtaque: number
         +bonusVida: number
         +bonusDefesa: number
+        +bonusVelocidade: number
+        +raridade: string
         +descricao() string
     }
     Equipavel <|.. Equipamento
+    class Carteira {
+        -_moedas: number
+        -_itens: string[]
+        +comprar(item)
+        +disponiveis() Equipamento[]
+    }
+    Carteira ..> Equipamento : compra
 
     Personagem "1" *-- "0..*" Efeito : sofre
     Personagem "1" o-- "0..2" Equipavel : usa
@@ -187,6 +230,11 @@ classDiagram
     Paladino ..> Escudo : aplica
     Guerreiro ..> Atordoado : aplica
     Ninja ..> Veneno : aplica
+    Arqueiro ..> Sangramento : aplica
+    Necromante ..> Lentidao : aplica
+    Vampiro ..> Furia : aplica
+    Mago ..> Silencio : aplica
+    Paladino ..> Reflexo : aplica
 ```
 
 ### 2. Batalhas e IA (padrão Strategy)
@@ -207,22 +255,46 @@ classDiagram
         -_log: string[]
         -_rodada: number
         -_estrategia: Estrategia
+        -_arena: Arena
+        -_fila: Personagem[]
+        -_controlados: Set~Personagem~
         +nome* string
         #lados()* Personagem[][]
-        +proximaRodada() string[]
+        #ordem() Personagem[]
+        +controlar(p)
+        +vezDoJogador() Personagem
+        +proximaRodada(decisao?) string[]
         +lutarAteOFim() string[]
         +terminou() boolean
         +empatou() boolean
         +vencedores() Personagem[]
+        +historicoVida(p) number[]
         -executar(p, decisao) string
     }
     class Sobrevivencia {
         #acabouPorDerrota() boolean
         #depoisDaAcao(mensagens)
     }
+    class BatalhaEquipes { +sinergias }
+    class Torneio {
+        +chave: Personagem[][]
+        +partidaAtual() Personagem[]
+        +campeao: Personagem
+    }
     Batalha <|-- Duelo
     Batalha <|-- BatalhaEquipes
     Batalha <|-- Sobrevivencia
+    Batalha <|-- Campal
+    Batalha <|-- Torneio
+
+    class Arena {
+        <<interface>>
+        +multiplicadorCura: number
+        +turnosExtraVeneno: number
+        +aoIniciarRodada(rodada, vivos) string[]
+    }
+    Arena <|.. Vulcao
+    Arena <|.. Tempestade
 
     class Estrategia {
         <<interface>>
@@ -236,7 +308,10 @@ classDiagram
     Jogo "1" o-- "*" Personagem : cadastra
     Batalha "1" --> "2..*" Personagem : cópias
     Batalha "1" o-- "1" Estrategia : decide com
+    Batalha "1" o-- "1" Arena : luta em
 ```
+
+A Torre usa a `Sobrevivencia` com inimigos gerados por `gerarAndares()` (`Torre.ts`).
 
 ### 3. Exceções personalizadas
 
@@ -250,6 +325,9 @@ classDiagram
     Error <|-- BatalhaInvalidaError
     Error <|-- EquipamentoInvalidoError
     Error <|-- CadastroInvalidoError
+    Error <|-- SaldoInsuficienteError
+    Error <|-- HabilidadeBloqueadaError
+    Error <|-- UltimateIndisponivelError
 ```
 
 <img src="docs/divisor.svg" width="100%" alt="">
@@ -261,7 +339,8 @@ Trabalho feito individualmente por Sávyo Gabriel ([savyogabriel](https://github
 | Área | Principais entregas | Arquivos |
 |---|---|---|
 | Arquitetura | Classe `Personagem` com energia e habilidade especial; classe abstrata `Batalha` | `src/modelo/Personagem.ts`, `src/modelo/batalhas/Batalha.ts` |
-| Mecânicas | Arqueiro, Vampiro, Ninja, Curandeiro; modos Duelo, Equipes e Sobrevivência | `src/modelo/`, `src/modelo/batalhas/` |
+| Mecânicas | Oito classes e o Chefe; modos Duelo, Equipes, Sobrevivência, Campal, Torneio e Torre; arenas, vantagens, sinergias e ultimate | `src/modelo/`, `src/modelo/batalhas/` |
+| Progressão | XP e níveis, moedas, loja, conquistas e salvamento no navegador | `Loja.ts`, `Conquistas.ts`, `Recompensas.ts`, `src/ui/salvamento.ts` |
 | Interface | Cadastro, lista de personagens e arena de batalha | `index.html`, `style.css`, `src/ui/app.ts` |
 | Qualidade | Exceções personalizadas, testes e publicação | `src/modelo/Erros.ts`, `testes/testes.ts` |
 
@@ -280,6 +359,8 @@ os pedidos e o que foi corrigido depois da validação.
 | Identificar erros na regra de escolha de inimigos. | `Batalha.ts` | `lados()` criava listas novas e o herói contava como inimigo de si mesmo. Corrigido e coberto por teste. |
 | Adicionar sprites em pixel art, palco e animações de combate. | `src/ui/cena.ts`, `src/ui/eventos.ts`, `style.css` | A cena mostrava o dano duas vezes (`receberDano` + `perderVida`); o evento interno deixou de ser anotado. |
 | Criar Paladino, Necromante, efeitos de status, equipamentos e IAs com o padrão Strategy. | `Efeitos.ts`, `Equipamento.ts`, `Estrategias.ts`, `Paladino.ts`, `Necromante.ts` | O crítico do Arqueiro virou um golpe único de 2x; batalhas longas passaram a empatar em 100 rodadas. |
+| Implementar modo controlado, novos modos, arenas, progressão, loja, conquistas, estatísticas, simulador e som. | `Batalha.ts`, `Campal.ts`, `Torneio.ts`, `Torre.ts`, `Arenas.ts`, `Loja.ts`, `Conquistas.ts`, `Simulador.ts`, `src/ui/som.ts` | A `Batalha` passou a usar uma fila de turnos para esperar o jogador; um erro do jogador não gasta o turno. 21 testes novos. |
+| Balancear as classes usando o simulador. | Atributos das classes, `Personagem.ts` | O Guerreiro vencia 100% dos duelos (habilidade custava 10). Defesa limitada a metade do golpe e ultimate mais lenta; taxas ficaram entre 32% e 62%. |
 | Gerar os testes das exceções e dos modos de batalha. | `testes/testes.ts` | Rodados com `npm test`; os cenários aleatórios usam chance fixa (100%) para dar resultado previsível. |
 
 <img src="docs/divisor.svg" width="100%" alt="">
@@ -312,3 +393,12 @@ Resultado esperado: todas as linhas com ✅ e a mensagem `Todos os testes passar
 | Curandeiro cura aliado | aliado recupera 35 de vida |
 | Duelo até o fim | termina com um vencedor |
 | Sobrevivência: Vampiro x 2 Magos | o herói vence os dois |
+| Defesa contra golpe fraco | bloqueia no máximo metade |
+| Ninja (vel. 9) x Guerreiro (vel. 3) | o Ninja age primeiro |
+| Guerreiro ataca Arqueiro | +25% de dano (vantagem) |
+| Silêncio, Sangramento, Fúria, Reflexo, Lentidão | cada efeito muda o combate como descrito |
+| Ultimate antes de carregar / duas vezes | `UltimateIndisponivelError` |
+| Comprar sem moedas | `SaldoInsuficienteError` |
+| Modo controlado | a batalha espera a decisão; erro do jogador não gasta o turno |
+| Campal, Torneio (4) e Torre | um vencedor, um campeão, chefes nos andares 5 e 10 |
+| Sinergia, XP, arenas, conquistas e simulador | bônus aplicados e números conferidos |
