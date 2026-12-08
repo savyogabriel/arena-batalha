@@ -688,8 +688,8 @@ kbd { font-family: var(--fonte-titulo); font-size: 0.7rem; padding: 0 4px; borde
 .diario { font-size: 0.8rem; color: var(--texto-2); margin: 6px 0; padding-left: 18px; }
 
 .draft-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.draft-lados .canto-a { border-left: 4px solid #2f6fd6; padding-left: 8px; }
-.draft-lados .canto-b { border-left: 4px solid #c8362b; padding-left: 8px; }
+.draft-lados .canto-a b:first-child { color: #4f8cf0; }
+.draft-lados .canto-b b:first-child { color: #ef5a4c; }
 .classes-draft { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .regra-dia { font-size: 1.05rem; }
 
