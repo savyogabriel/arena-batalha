@@ -38,7 +38,7 @@ import { gerarAndares, moedasDoAndar, ANDARES_DA_TORRE } from "../modelo/Torre.j
 import { xpDaBatalha, mvp, MOEDAS_VITORIA, MOEDAS_PARTICIPACAO } from "../modelo/Recompensas.js";
 import { OPCOES, CAMPOS, Aparencia, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
 import { observar, gravar, Evento } from "./eventos.js";
-import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar } from "./cena.js";
+import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar, atualizarFundoCena } from "./cena.js";
 import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique, definirAmbiente } from "./som.js";
 import { salvar, carregar, apagarSave, Progresso, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
 import { icone, divisor } from "./vila.js";
@@ -1900,6 +1900,7 @@ elemento("lista").addEventListener("change", trocaNoCartao);
 function aplicarTema(tema: string): void {
   document.documentElement.dataset.tema = tema;
   localStorage.setItem("tema", tema);
+  atualizarFundoCena();
 }
 elemento("alternar-tema").addEventListener("click", () => {
   const atual = document.documentElement.dataset.tema

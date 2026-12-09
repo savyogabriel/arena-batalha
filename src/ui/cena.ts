@@ -17,10 +17,23 @@ function esc(texto: string): string {
   return texto.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
-let fundoURL = "";
+const fundoURL: Record<string, string> = {};
+
+function temaEscuro(): boolean {
+  const t = document.documentElement.dataset.tema;
+  return t ? t === "escuro" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+// Noite no tema escuro, dia no claro
+const PALETA = {
+  noite: { ceu: ["#1b1730", "#2b2148", "#4a2f5e"], brilho: "#e8e0ff", astro: "#f3e6b0", longe: "#352a55", perto: "#26203d" },
+  dia: { ceu: ["#7cc4ea", "#a6d8f2", "#d4ecf7"], brilho: "", astro: "#fff1b8", longe: "#8fb7a0", perto: "#6e9a78" },
+};
 
 function desenharFundo(): string {
-  if (fundoURL) return fundoURL;
+  const chave = temaEscuro() ? "noite" : "dia";
+  if (fundoURL[chave]) return fundoURL[chave];
+  const cor = PALETA[chave];
   const L = 220, A = 60;
   const canvas = document.createElement("canvas");
   canvas.width = L;
@@ -30,18 +43,18 @@ function desenharFundo(): string {
     ctx.fillStyle = cor;
     ctx.fillRect(x, y, l, a);
   };
-  pintar("#1b1730", 0, 0, L, 15);
-  pintar("#2b2148", 0, 15, L, 10);
-  pintar("#4a2f5e", 0, 25, L, 19);
+  pintar(cor.ceu[0], 0, 0, L, 15);
+  pintar(cor.ceu[1], 0, 15, L, 10);
+  pintar(cor.ceu[2], 0, 25, L, 19);
   // posições fixas: o cenário não pode usar Math.random
-  for (let i = 0; i < 30; i++) pintar("#e8e0ff", (i * 53) % L, (i * 17) % 22, 1, 1);
-  pintar("#f3e6b0", 171, 4, 4, 6);
-  pintar("#f3e6b0", 170, 5, 6, 4);
+  if (cor.brilho) for (let i = 0; i < 30; i++) pintar(cor.brilho, (i * 53) % L, (i * 17) % 22, 1, 1);
+  pintar(cor.astro, 171, 4, 4, 6);
+  pintar(cor.astro, 170, 5, 6, 4);
   for (let x = 0; x < L; x++) {
     const longe = 12 + Math.round(6 * Math.sin(x / 13) + 3 * Math.sin(x / 5));
-    pintar("#352a55", x, 44 - longe, 1, longe);
+    pintar(cor.longe, x, 44 - longe, 1, longe);
     const perto = 5 + Math.round(3 * Math.sin(x / 9 + 1) + 2 * Math.sin(x / 4));
-    pintar("#26203d", x, 44 - perto, 1, perto);
+    pintar(cor.perto, x, 44 - perto, 1, perto);
   }
   pintar("#3f7a3a", 0, 44, L, 2);
   pintar("#2f5f2c", 0, 46, L, 1);
@@ -52,8 +65,13 @@ function desenharFundo(): string {
     }
   }
   for (let x = 3; x < L; x += 11) pintar("#6b5444", x, 50 + (x % 7), 2, 1);
-  fundoURL = canvas.toDataURL();
-  return fundoURL;
+  fundoURL[chave] = canvas.toDataURL();
+  return fundoURL[chave];
+}
+
+/** Repinta o céu do palco quando o tema muda. */
+export function atualizarFundoCena(): void {
+  if (palco) palco.style.backgroundImage = `url(${desenharFundo()})`;
 }
 
 let palco: HTMLElement | null = null;
