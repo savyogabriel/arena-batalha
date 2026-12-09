@@ -1,5 +1,6 @@
 // Landing page: reaproveita o gerador de sprites do jogo.
 import { spriteURL, aparencias } from "./dist/src/ui/sprites.js";
+import { alternarMusica, musicaAtiva, iniciarAudioNoPrimeiroClique, definirAmbiente } from "./dist/src/ui/som.js";
 
 const CLASSES = [
   { nome: "Guerreiro", vida: 110, ataque: 14, vel: 3, txt: "Defesa 4. Golpe pesado que pode atordoar." },
@@ -69,3 +70,14 @@ document.getElementById("alternar-tema").addEventListener("click", () => {
   raiz.dataset.tema = escuroAgora ? "claro" : "escuro";
   localStorage.setItem("tema", raiz.dataset.tema);
 });
+
+// Trilha de abertura: começa no primeiro clique (regra do navegador)
+definirAmbiente("titulo");
+iniciarAudioNoPrimeiroClique();
+const botaoMusica = document.getElementById("alternar-musica");
+const pintarMusica = () => {
+  botaoMusica.setAttribute("aria-pressed", String(musicaAtiva()));
+  botaoMusica.classList.toggle("desligado", !musicaAtiva());
+};
+pintarMusica();
+botaoMusica.addEventListener("click", () => { alternarMusica(); pintarMusica(); });

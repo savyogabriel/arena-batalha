@@ -39,7 +39,7 @@ import { xpDaBatalha, mvp, MOEDAS_VITORIA, MOEDAS_PARTICIPACAO } from "../modelo
 import { OPCOES, CAMPOS, Aparencia, aparencias, aparenciaDe, spriteURL } from "./sprites.js";
 import { observar, gravar, Evento } from "./eventos.js";
 import { montarCena, tocarCena, pularCena, sincronizarCena, definirVelocidade, prepararReplay, anunciar } from "./cena.js";
-import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique } from "./som.js";
+import { tocarSom, alternarSom, alternarMusica, somAtivo, musicaAtiva, iniciarAudioNoPrimeiroClique, definirAmbiente } from "./som.js";
 import { salvar, carregar, apagarSave, Progresso, progressoVazio, exportarSave, importarSave } from "./salvamento.js";
 import { icone, divisor } from "./vila.js";
 import "./sons-interface.js";
@@ -703,6 +703,8 @@ function comecarLuta(cfg: ConfigLuta): void {
     montarCena(elemento("palco"), cenaA, cenaB, arena.chave);
     elemento("arena").hidden = false;
     elemento("estatisticas").hidden = true;
+    const contraChefe = (cfg.contexto === "jornada" && !!jornada?.noChefe) || (cfg.contexto === "campanha" && campanha?.atual?.tipo === "chefe");
+    definirAmbiente(contraChefe ? "chefe" : "batalha");
     const rotulo = { normal: "", jornada: " · Jornada", duelo: " · Duelo de lendas", campanha: " · Expedição", draft: " · Draft", desafio: " · Desafio diário", link: " · Replay de link" }[cfg.contexto];
     elemento("titulo-arena").textContent = `Arena: ${nova.nome}${rotulo} · ${arena.nome} · IA ${cfg.personalidades ? "com personalidades" : nova.estrategia.nome.toLowerCase()}${cfg.controlarB ? " · 2 jogadores" : controlar ? " · você no comando" : ""}`;
     elemento("info-arena").textContent = (cfg.regra ? `${cfg.regra.icone} Regra do dia: ${cfg.regra.descricao} ` : "") + `${arena.nome}: ${arena.descricao}` +
@@ -864,6 +866,7 @@ function encerrarBatalha(): void {
     elemento("recompensas").innerHTML = `<p>Replay de um link: sem recompensas.</p>`;
     tocarSom(venceuA ? "vitoria" : "derrota");
     desenharEstatisticas();
+    definirAmbiente("menu", 3);
     return;
   }
 
@@ -946,6 +949,7 @@ function encerrarBatalha(): void {
     (contexto === "jornada" ? `<p><a href="#jornada-ato" class="botao-link" data-voltar-jornada>🗺 Voltar à jornada</a></p>` : "");
 
   tocarSom(b.empatou() ? "derrota" : venceuA ? "vitoria" : "derrota");
+  definirAmbiente("menu", 3);
   desenharEstatisticas();
   checarConquistas({
     modo: modoAtual, ladoA: ladoAAtual, ladoB: ladoBAtual, vencedores,
@@ -2011,6 +2015,7 @@ window.addEventListener("hashchange", abrirLinkDeLuta);
 
 // Depois da luta: volta para a montagem sem perder a escalação
 elemento("nova-batalha").addEventListener("click", () => {
+  definirAmbiente("menu");
   pararAuto();
   elemento("arena").hidden = true;
   if (document.body.dataset.pagina === "jornada") {
