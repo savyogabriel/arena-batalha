@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Arena de Batalha — banner animado em pixel art" width="100%">
+  <img src="docs/banner.svg" alt="Crônicas de Ferro — banner animado em pixel art" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 <p align="center"><b>⚔️ Cadastre heróis · escolha o modo · assista à luta rodada a rodada ⚔️</b></p>
 
-# Arena de Batalha 2.0
+# Crônicas de Ferro
 
 ## 🌐 Publicação
 

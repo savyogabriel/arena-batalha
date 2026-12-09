@@ -236,7 +236,7 @@ function rotear() {
         $(`nav-${p}`).toggleAttribute("aria-current", p === pagina);
     if (pagina === "vila")
         abrirAba(h.split("/")[1] || abaAtual);
-    document.title = `${PAGINAS[pagina][1]} · Arena de Batalha`;
+    document.title = `${PAGINAS[pagina][1]} · Crônicas de Ferro`;
     if (antes && antes !== pagina) {
         tocarSom("pagina");
         window.scrollTo({ top: 0 });

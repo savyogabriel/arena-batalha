@@ -94,7 +94,7 @@ export function importarSave(texto) {
         throw new SaveInvalidoError("o arquivo não é um JSON válido.");
     }
     if (!dados || typeof dados !== "object" || dados.formato !== "arena-batalha" || !Array.isArray(dados.personagens)) {
-        throw new SaveInvalidoError("não parece um progresso exportado da Arena de Batalha.");
+        throw new SaveInvalidoError("não parece um progresso exportado das Crônicas de Ferro.");
     }
     const teste = new Jogo();
     aplicarSave(teste, dados);
