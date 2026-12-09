@@ -70,11 +70,13 @@ export function carregar(jogo) {
         if (!texto)
             return null;
         save = JSON.parse(texto);
+        if (!save || typeof save !== "object")
+            return null;
+        return aplicarSave(jogo, save);
     }
     catch {
         return null;
     }
-    return aplicarSave(jogo, save);
 }
 export function apagarSave() {
     localStorage.removeItem(CHAVE);
@@ -91,7 +93,7 @@ export function importarSave(texto) {
     catch {
         throw new SaveInvalidoError("o arquivo não é um JSON válido.");
     }
-    if (dados.formato !== "arena-batalha" || !Array.isArray(dados.personagens)) {
+    if (!dados || typeof dados !== "object" || dados.formato !== "arena-batalha" || !Array.isArray(dados.personagens)) {
         throw new SaveInvalidoError("não parece um progresso exportado da Arena de Batalha.");
     }
     const teste = new Jogo();

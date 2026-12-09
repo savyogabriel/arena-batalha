@@ -37,7 +37,9 @@ export class Jornada {
         const j = new Jornada(s.protagonista);
         j._ato = Math.min(ATOS.length, Math.max(1, s.ato));
         j._etapa = Math.min(ETAPAS.length - 1, Math.max(0, s.etapa));
-        j._grupo = s.grupo?.length ? [...s.grupo] : [s.protagonista];
+        j._grupo = s.grupo?.length ? [...new Set(s.grupo)].slice(0, TAMANHO_DO_GRUPO) : [s.protagonista];
+        if (!j._grupo.includes(s.protagonista))
+            j._grupo = [s.protagonista, ...j._grupo].slice(0, TAMANHO_DO_GRUPO);
         j._concluida = !!s.concluida;
         return j;
     }
@@ -85,7 +87,7 @@ export class Jornada {
             const capangas = Array.from({ length: ato.capangas }, (_, i) => gerar(i, 0, " (capanga)"));
             return [ato.chefe(base - 9), ...capangas];
         }
-        // Um inimigo por herói; a elite traz um a mais e vem um nível acima
+        // Um inimigo por herói (no máximo 3); a elite traz um a mais, sem passar de 3, e vem um nível acima
         const quantidade = Math.min(3, this._grupo.length + (this._etapa === 2 ? 1 : 0));
         const extra = this._etapa === 2 ? 1 : 0;
         return Array.from({ length: quantidade }, (_, i) => gerar(i, extra, this._etapa === 2 && i === 0 ? " (elite)" : ""));

@@ -229,7 +229,7 @@ teste("IA que tenta a habilidade sem energia perde a vez", () => {
     const alvo = new Vampiro(2, "V"); // não atordoa, então o mago sempre age
     const duelo = new Duelo(mago, alvo);
     // estratégia que sempre tenta a habilidade, com ou sem energia
-    duelo.estrategia = { nome: "Teimosa", decidir: (p, _aliados, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
+    duelo.estrategia = { nome: "Teimosa", decidir: (_p, _aliados, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
     duelo.proximaRodada(); // 30 de energia: a bola de fogo funciona
     const mensagens = duelo.proximaRodada(); // 10 de energia: falha
     esperar(mensagens.some(m => m.includes("sem energia e perdeu a vez")), "deveria avisar que perdeu a vez");
@@ -473,7 +473,7 @@ teste("Combo: Bola de fogo em alvo envenenado causa dano extra", () => {
     mago.chanceSilenciar = 0;
     const alvo = new Paladino(2, "P");
     const d = new Duelo(mago, alvo);
-    d.estrategia = { nome: "teste", decidir: (p, _a, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
+    d.estrategia = { nome: "teste", decidir: (_p, _a, inimigos) => ({ tipo: "habilidade", alvo: inimigos[0] }) };
     alvo.adicionarEfeito(new Veneno(3, 5));
     const vidaAntes = alvo.vida;
     d.controlar(alvo);
@@ -735,6 +735,10 @@ teste("Taverna: contrata com moedas e recusa repetido, bloqueado ou herói da jo
     esperarErro(() => contratar(merlin, carteira, roster, 1), RecrutamentoInvalidoError);
     esperarErro(() => contratar(brienne, carteira, roster, 5), RecrutamentoInvalidoError);
     esperarErro(() => contratar(merlin, new Carteira(10), roster, 2), SaldoInsuficienteError);
+});
+teste("Jornada: carregar save corrige grupo sem protagonista, repetido ou grande demais", () => {
+    const j = Jornada.carregar({ protagonista: 1, ato: 1, etapa: 0, grupo: [2, 2, 3, 4], concluida: false });
+    esperar(j.grupo[0] === 1 && j.grupo.length === 3 && new Set(j.grupo).size === 3, `grupo errado: ${j.grupo}`);
 });
 console.log(falhas === 0 ? "\nTodos os testes passaram!" : `\n${falhas} teste(s) falharam.`);
 if (falhas > 0)

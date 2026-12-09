@@ -31,7 +31,7 @@ import { LutaCompartilhada, fichaDe, lutadorDe, codificar, decodificar } from ".
 import { ARENAS, arenaPorChave } from "../modelo/Arenas.js";
 import { VANTAGENS } from "../modelo/Vantagens.js";
 import { sinergiasDe } from "../modelo/Sinergias.js";
-import { Carteira, itensDaLoja } from "../modelo/Loja.js";
+import { itensDaLoja } from "../modelo/Loja.js";
 import { CONQUISTAS, ResumoBatalha, novasConquistas } from "../modelo/Conquistas.js";
 import { simularBalanceamento } from "../modelo/Simulador.js";
 import { gerarAndares, moedasDoAndar, ANDARES_DA_TORRE } from "../modelo/Torre.js";
