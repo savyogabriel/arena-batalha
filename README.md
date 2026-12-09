@@ -373,7 +373,7 @@ Trabalho feito individualmente por Sávyo Gabriel ([savyogabriel](https://github
 | Arquitetura | Classe `Personagem` com energia e habilidade especial; classe abstrata `Batalha` | `src/modelo/Personagem.ts`, `src/modelo/batalhas/Batalha.ts` |
 | Mecânicas | Oito classes e o Chefe; modos Duelo, Equipes, Sobrevivência, Campal, Torneio e Torre; arenas, vantagens, sinergias e ultimate | `src/modelo/`, `src/modelo/batalhas/` |
 | Progressão | XP e níveis, moedas, loja, conquistas e salvamento no navegador | `Loja.ts`, `Conquistas.ts`, `Recompensas.ts`, `src/ui/salvamento.ts` |
-| Interface | Cadastro, lista de personagens e arena de batalha | `index.html`, `style.css`, `src/ui/app.ts` |
+| Interface | Cadastro, lista de personagens e batalha | `index.html`, `style.css`, `src/ui/app.ts` |
 | Qualidade | Exceções personalizadas, testes e publicação | `src/modelo/Erros.ts`, `testes/testes.ts` |
 
 <img src="docs/divisor.svg" width="100%" alt="">

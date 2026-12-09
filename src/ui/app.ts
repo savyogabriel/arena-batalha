@@ -1224,7 +1224,7 @@ elemento("painel-campanha").addEventListener("click", evento => {
 
 // ---------- Jornada (modo principal) ----------
 
-const COMANDAR_JORNADA = "arena-batalha:comandar-jornada";
+const COMANDAR_JORNADA = "cronicas-de-ferro:comandar-jornada";
 
 function proximoId(): number {
   return Math.max(0, ...jogo.personagens.filter(p => p.id < 100).map(p => p.id)) + 1;
@@ -1709,7 +1709,7 @@ elemento("exportar-save").addEventListener("click", () => {
   const blob = new Blob([exportarSave(jogo, progresso)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `arena-batalha-${hoje()}.json`;
+  link.download = `cronicas-de-ferro-${hoje()}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
   mostrarToast("Progresso exportado", "Guarde o arquivo para importar em outro navegador.", "sucesso");

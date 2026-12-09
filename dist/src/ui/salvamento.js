@@ -6,7 +6,8 @@ import { equipamentoPorNome } from "../modelo/Equipamento.js";
 import { SaveInvalidoError } from "../modelo/Erros.js";
 import { aparencias } from "./sprites.js";
 // v2: a jornada virou o modo principal; o progresso da v1 não é lido (começo novo)
-const CHAVE = "arena-batalha:save:v2";
+const CHAVE = "cronicas-de-ferro:save:v2";
+const CHAVE_ANTIGA = "arena-batalha:save:v2"; // nome antigo do jogo: lido para não perder progresso
 export function progressoVazio() {
     return { carteira: new Carteira(), conquistas: new Set(), melhorAndar: 0, bestiario: {}, desafios: {}, campanhasVencidas: 0, jornada: null, contratou: false };
 }
@@ -66,7 +67,7 @@ function aplicarSave(jogo, save) {
 export function carregar(jogo) {
     let save;
     try {
-        const texto = localStorage.getItem(CHAVE);
+        const texto = localStorage.getItem(CHAVE) ?? localStorage.getItem(CHAVE_ANTIGA);
         if (!texto)
             return null;
         save = JSON.parse(texto);
@@ -80,9 +81,10 @@ export function carregar(jogo) {
 }
 export function apagarSave() {
     localStorage.removeItem(CHAVE);
+    localStorage.removeItem(CHAVE_ANTIGA);
 }
 export function exportarSave(jogo, progresso) {
-    return JSON.stringify({ formato: "arena-batalha", versao: 2, ...montarSave(jogo, progresso) }, null, 2);
+    return JSON.stringify({ formato: "cronicas-de-ferro", versao: 2, ...montarSave(jogo, progresso) }, null, 2);
 }
 // Confere o arquivo e substitui o save do navegador; a página recarrega depois
 export function importarSave(texto) {
@@ -93,7 +95,7 @@ export function importarSave(texto) {
     catch {
         throw new SaveInvalidoError("o arquivo não é um JSON válido.");
     }
-    if (!dados || typeof dados !== "object" || dados.formato !== "arena-batalha" || !Array.isArray(dados.personagens)) {
+    if (!dados || typeof dados !== "object" || (dados.formato !== "cronicas-de-ferro" && dados.formato !== "arena-batalha") || !Array.isArray(dados.personagens)) {
         throw new SaveInvalidoError("não parece um progresso exportado das Crônicas de Ferro.");
     }
     const teste = new Jogo();
