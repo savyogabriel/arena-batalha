@@ -4,268 +4,145 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Arena de Batalha: RPG por turnos em pixel art. Crie seu herói, atravesse 5 atos de Jornada, monte um grupo e enfrente chefes.">
   <title>Arena de Batalha 2.0</title>
+  <script>
+    // Links antigos (#jornada, #vila, #luta=...) apontavam para o jogo na raiz
+    const irParaJogo = () => { if (/^#((jornada|arena|vila)(\/|$)|luta=)/.test(location.hash)) location.replace("jogar.html" + location.hash); };
+    irParaJogo();
+    addEventListener("hashchange", irParaJogo);
+    const t = localStorage.getItem("tema");
+    if (t) document.documentElement.dataset.tema = t;
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap">
   <link rel="stylesheet" href="style.css">
-  <script>
-    // Aplica o tema salvo antes da pintura para evitar piscar
-    const t = localStorage.getItem("tema");
-    if (t) document.documentElement.dataset.tema = t;
-  </script>
+  <link rel="stylesheet" href="landing.css">
 </head>
-<body data-pagina="jornada">
+<body class="landing">
   <header class="topo">
-    <h1>Arena de Batalha</h1>
-    <nav class="navegacao" aria-label="Páginas do jogo">
-      <a id="nav-jornada" href="#jornada" aria-current="page"><span>Jornada</span></a>
-      <a id="nav-arena" href="#arena"><span>Modos livres</span></a>
-      <a id="nav-vila" href="#vila"><span>Vila</span></a>
+    <a href="./" class="marca"><h1>Arena de Batalha</h1></a>
+    <nav class="topo-acoes" aria-label="Seções">
+      <a href="#jornada-info" class="link-nav">Jornada</a>
+      <a href="#classes" class="link-nav">Classes</a>
+      <a href="#modos" class="link-nav">Modos</a>
+      <a href="#vila-info" class="link-nav">Vila</a>
+      <button id="alternar-tema" class="botao-icone" type="button" aria-label="Alternar tema claro/escuro">
+        <svg class="icone-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icone-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      </button>
     </nav>
-    <div class="topo-acoes">
-    <span id="moedas" class="moedas" title="Moedas: ganhe lutando e gaste na loja">🪙 0</span>
-    <button id="alternar-som" class="botao-icone" type="button" aria-pressed="true" aria-label="Efeitos sonoros" title="Efeitos sonoros">🔊</button>
-    <button id="alternar-musica" class="botao-icone" type="button" aria-pressed="false" aria-label="Música" title="Música 8-bit">🎵</button>
-    <button id="alternar-tema" class="botao-icone" type="button" aria-label="Alternar tema claro/escuro">
-      <svg class="icone-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      <svg class="icone-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
-    </button>
-    </div>
   </header>
 
-  <div id="toasts" class="toasts" aria-live="assertive"></div>
-
-  <section id="arena" class="painel arena" hidden>
-    <div class="arena-cabecalho">
-      <h2 id="titulo-arena"></h2>
-      <div class="acoes">
-        <button id="rodada" class="primario">Próxima rodada</button>
-        <button id="auto" class="secundario" aria-pressed="false">▶ Auto</button>
-        <button id="fim" class="secundario">Lutar até o fim</button>
-        <div class="velocidades" role="group" aria-label="Velocidade das animações">
-          <button type="button" data-velocidade="1" aria-pressed="true">1x</button>
-          <button type="button" data-velocidade="2" aria-pressed="false">2x</button>
-          <button type="button" data-velocidade="4" aria-pressed="false">4x</button>
+  <main>
+    <section class="heroi" aria-labelledby="t-heroi">
+      <div class="ceu" aria-hidden="true"></div>
+      <div class="heroi-texto">
+        <p class="sobretitulo">RPG por turnos · pixel art · no navegador</p>
+        <h2 id="t-heroi" class="heroi-titulo">Crie seu herói.<br>Reúna um grupo.<br><span>Derrote o Devorador.</span></h2>
+        <p class="heroi-lead">Atravesse 5 atos de Jornada com chefes próprios, liberte heróis pelo caminho e monte um grupo de 3. Ou jogue duelos, torneios, a torre e expedições roguelite com 11 classes.</p>
+        <div class="heroi-acoes">
+          <a href="jogar.html#jornada" class="primario cta">▶ Começar a Jornada</a>
+          <a href="jogar.html#arena" class="secundario cta">Modos livres</a>
         </div>
-        <button id="replay" class="secundario" disabled hidden title="Rever a luta desde o começo">⟲ Replay</button>
-        <button id="compartilhar" class="secundario" disabled hidden title="Copiar um link que refaz esta luta">🔗 Copiar link</button>
-        <button id="nova-batalha" class="primario" hidden>Montar nova batalha</button>
+        <p class="nota">Grátis, sem cadastro. O progresso fica salvo no seu navegador.</p>
       </div>
-    </div>
-    <p id="info-arena" class="ajuda"></p>
-    <div id="comando" class="comando" hidden>
-      <p class="comando-titulo">Sua vez: <b id="comando-nome"></b></p>
-      <div class="comando-linha">
-        <label for="comando-alvo">Alvo</label>
-        <select id="comando-alvo"></select>
-      </div>
-      <div class="comando-botoes">
-        <button type="button" class="primario" data-comando="atacar">⚔ Atacar</button>
-        <button type="button" class="primario" data-comando="habilidade" id="cmd-habilidade">✦ Habilidade</button>
-        <button type="button" class="secundario" data-comando="defender">🛡 Defender</button>
-        <button type="button" class="primario ultimate" data-comando="ultimate" id="cmd-ultimate">⚡ Ultimate</button>
-        <button type="button" class="secundario poder-arena" id="cmd-arena" hidden></button>
-      </div>
-      <p id="comando-dica" class="ajuda"></p>
-      <p class="ajuda atalhos">Teclado: <kbd>A</kbd> atacar · <kbd>H</kbd> habilidade · <kbd>D</kbd> defender · <kbd>U</kbd> ultimate · <kbd>P</kbd> poder da arena · <kbd>1</kbd>–<kbd>9</kbd> escolhe o alvo</p>
-    </div>
-    <div id="chave" class="chave" hidden></div>
-    <div class="tela-luta">
-      <div id="hud" class="hud"></div>
-      <div id="palco" class="palco"></div>
-      <p id="resultado" class="resultado" aria-live="polite"></p>
-    </div>
-    <section id="estatisticas" class="estatisticas" hidden aria-labelledby="t-estat">
-      <h3 id="t-estat" class="subtitulo">Estatísticas da luta</h3>
-      <p id="mvp" class="mvp"></p>
-      <div id="recompensas" class="recompensas"></div>
-      <div class="estat-grade">
-        <div class="tabela-rolagem"><table id="tabela-estat"></table></div>
-        <figure class="grafico-vida">
-          <figcaption>Vida ao longo das rodadas (%)</figcaption>
-          <div id="grafico-vida"></div>
-        </figure>
+      <div class="duelo-vitrine" aria-hidden="true">
+        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="lutador esq" alt="">
+        <span class="vs">VS</span>
+        <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="lutador dir" alt="">
+        <div class="chao"></div>
       </div>
     </section>
-    <div class="arena-detalhes">
-      <div class="arena-status">
-        <h3 class="subtitulo">Lutadores</h3>
-        <div id="participantes" class="cartoes"></div>
-      </div>
-      <details class="registro" open>
-        <summary>Registro da batalha</summary>
-        <ol id="log"></ol>
-      </details>
-    </div>
-  </section>
 
-  <main class="layout">
-    <section class="painel montar" aria-labelledby="t-montar">
-      <h2 id="t-montar" tabindex="-1">Modos livres</h2>
-      <div class="opcoes-batalha">
-        <div class="campo">
-          <label for="modo">Modo</label>
-          <select id="modo">
-            <option value="duelo">Duelo de lendas</option>
-            <option value="equipes">Equipes</option>
-            <option value="sobrevivencia">Sobrevivência</option>
-            <option value="campal">Batalha campal</option>
-            <option value="torneio">Torneio</option>
-            <option value="torre">Torre</option>
-            <option value="campanha">Expedição (roguelite)</option>
-            <option value="draft">Draft</option>
-            <option value="desafio">Desafio diário</option>
-          </select>
-        </div>
-        <div class="campo">
-          <label for="arena-escolha">Arena</label>
-          <select id="arena-escolha"></select>
-        </div>
-      </div>
-      <p id="ajuda-modo" class="ajuda"></p>
-      <p id="ajuda-arena" class="ajuda"></p>
-      <div class="grupos-controle">
-        <fieldset class="grupo" id="grupo-jogadores">
-          <legend>Quem joga</legend>
-          <label class="checar" id="campo-controlar"><input type="checkbox" id="controlar"> Eu controlo o lado A (escolho as ações de cada turno)</label>
-          <label class="checar" id="campo-dois"><input type="checkbox" id="dois-jogadores"> 2 jogadores no mesmo computador (o lado B também é controlado)</label>
-          <p id="motivo-jogadores" class="ajuda motivo" hidden></p>
-        </fieldset>
-        <fieldset class="grupo" id="grupo-ia">
-          <legend>Adversário (IA)</legend>
-          <div class="campo" id="campo-ia">
-            <label for="ia">Comportamento da IA</label>
-            <select id="ia">
-              <option value="agressiva">Agressiva</option>
-              <option value="defensiva">Defensiva</option>
-              <option value="aleatoria">Aleatória</option>
-              <option value="facil">Fácil</option>
-              <option value="oportunista">Oportunista</option>
-              <option value="dificil">Difícil (olha um turno à frente)</option>
-            </select>
-          </div>
-          <label class="checar" id="campo-personalidades"><input type="checkbox" id="personalidades"> Personalidades variadas: cada inimigo ganha uma IA sorteada</label>
-          <p id="motivo-ia" class="ajuda motivo" hidden></p>
-        </fieldset>
-      </div>
-      <div id="painel-duelo" class="modo-especial" hidden></div>
-      <div id="painel-campanha" class="modo-especial" hidden></div>
-      <div id="painel-draft" class="modo-especial" hidden></div>
-      <div id="painel-desafio" class="modo-especial" hidden></div>
-
-      <div class="placar" id="placar">
-        <div class="canto canto-a">
-          <label for="lado-a" id="rotulo-a">Lado A</label>
-          <div id="escalacao-a" class="escalacao" aria-live="polite"></div>
-          <input id="lado-a" type="text" inputmode="numeric" autocomplete="off" aria-describedby="dica-ids">
-        </div>
-        <span class="versus" id="placar-versus" aria-hidden="true">VS</span>
-        <div class="canto canto-b" id="campo-b">
-          <label for="lado-b" id="rotulo-b">Lado B</label>
-          <div id="escalacao-b" class="escalacao" aria-live="polite"></div>
-          <input id="lado-b" type="text" inputmode="numeric" autocomplete="off" aria-describedby="dica-ids">
-        </div>
-      </div>
-      <div id="sinergias" class="sinergias" aria-live="polite"></div>
-      <p id="dica-ids" class="ajuda">Escolha os lutadores pelos botões dos cartões ou digite os IDs separados por vírgula.</p>
-      <p id="dica-formacao" class="ajuda" hidden>Formação: quem está na <b>retaguarda</b> sofre 40% menos de golpes corpo a corpo enquanto houver um aliado vivo na frente. Troque a linha pelo cartão do personagem.</p>
-      <button id="iniciar" class="primario largo">Iniciar batalha</button>
+    <section class="numeros revelar" aria-label="O jogo em números">
+      <div><b>5</b><span>atos de Jornada</span></div>
+      <div><b>11</b><span>classes</span></div>
+      <div><b>10</b><span>modos de luta</span></div>
+      <div><b>5</b><span>arenas</span></div>
+      <div><b>30</b><span>conquistas</span></div>
     </section>
 
-    <section class="painel personagens" aria-labelledby="t-personagens">
-      <div class="cabecalho-lista">
-        <h2 id="t-personagens">Personagens</h2>
-        <p class="ajuda dica-ficha">Escolha quem luta pelos botões de cada cartão.</p>
-      </div>
-
-      <details class="cadastro">
-        <summary>Criar personagem</summary>
-        <form id="form-cadastro">
-          <div class="editor-sprite">
-            <img id="previa-sprite" class="sprite grande" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Prévia do personagem">
-            <button type="button" id="ap-sortear" class="secundario">Sortear visual</button>
-          </div>
-          <div class="grade-campos">
-            <div class="campo"><label for="id">ID</label><input id="id" type="number" min="1" required></div>
-            <div class="campo"><label for="nome">Nome</label><input id="nome" type="text" required pattern=".*\S.*" title="O nome precisa ter pelo menos uma letra ou número."></div>
-            <div class="campo"><label for="tipo">Classe</label><select id="tipo"></select></div>
-            <div class="campo"><label for="ap-pele">Pele</label><select id="ap-pele"></select></div>
-            <div class="campo"><label for="ap-cabelo">Cabelo</label><select id="ap-cabelo"></select></div>
-            <div class="campo"><label for="ap-corCabelo">Cor do cabelo</label><select id="ap-corCabelo"></select></div>
-            <div class="campo"><label for="ap-roupa">Roupa</label><select id="ap-roupa"></select></div>
-            <div class="campo"><label for="ap-corRoupa">Cor da roupa</label><select id="ap-corRoupa"></select></div>
-          </div>
-          <button type="submit" class="primario">Cadastrar personagem</button>
-        </form>
-      </details>
-
-      <div id="lista" class="cartoes"></div>
+    <section id="jornada-info" class="secao revelar" aria-labelledby="t-jornada">
+      <h2 id="t-jornada" class="titulo-secao">A Jornada</h2>
+      <p class="ajuda centro">Cada ato tem 3 lutas e um chefe. Perdeu? Repete a etapa. Venceu o chefe? Ele liberta um herói para o seu grupo.</p>
+      <ol class="atos">
+        <li class="painel"><span class="num">I</span><h3>Golem de Basalto</h3><p>O guardião da mina. Couraça que amortece os golpes.</p></li>
+        <li class="painel"><span class="num">II</span><h3>Morgrana</h3><p>A bruxa do pântano. Veneno e silêncio.</p></li>
+        <li class="painel"><span class="num">III</span><h3>Conde Vlador</h3><p>O sangrento. Rouba a vida de quem toca.</p></li>
+        <li class="painel"><span class="num">IV</span><h3>Ignis</h3><p>O dragão. Queimadura e escudo de escamas.</p></li>
+        <li class="painel chefe-final"><span class="num">V</span><h3>Vorthak, o Devorador</h3><p>O chefe final, em três fases.</p></li>
+      </ol>
     </section>
 
-  </main>
+    <section id="classes" class="secao revelar" aria-labelledby="t-classes">
+      <h2 id="t-classes" class="titulo-secao">Classes</h2>
+      <p class="ajuda centro">Cada classe domina outras (+25% de dano), ganha talentos nos níveis 3, 6 e 9 e guarda uma ultimate: 3x o ataque, uma vez por luta.</p>
+      <div id="grade-classes" class="grade-classes"></div>
+    </section>
 
-  <main id="jornada" class="jornada" aria-labelledby="t-jornada">
-    <div class="jornada-cabeca">
-      <h2 id="t-jornada" tabindex="-1">Jornada</h2>
-      <p class="vila-sub">Cinco atos até o Devorador. Monte o grupo, vença os chefes, liberte heróis.</p>
-    </div>
-    <div id="jornada-conteudo"></div>
-  </main>
-
-  <main id="vila" class="vila" aria-labelledby="t-vila">
-    <div class="vila-cabeca">
-      <div id="vila-panorama" class="vila-panorama"></div>
-      <div class="vila-titulo">
-        <h2 id="t-vila" tabindex="-1">A Vila</h2>
-        <p class="vila-sub">Entre lutas: compre, forje, estude e confira seus feitos.</p>
+    <section id="modos" class="secao revelar" aria-labelledby="t-modos">
+      <h2 id="t-modos" class="titulo-secao">Modos livres</h2>
+      <div class="grade-modos">
+        <article class="painel modo"><span class="icone">⚔</span><h3>Duelo de lendas</h3><p>Qualquer classe no nível máximo, contra a IA ou um amigo.</p></article>
+        <article class="painel modo"><span class="icone">🛡</span><h3>Equipes</h3><p>Grupo contra grupo, com formação de frente e retaguarda.</p></article>
+        <article class="painel modo"><span class="icone">💀</span><h3>Sobrevivência</h3><p>Um herói contra todos, um de cada vez.</p></article>
+        <article class="painel modo"><span class="icone">🔥</span><h3>Batalha campal</h3><p>Todos contra todos. O último de pé vence.</p></article>
+        <article class="painel modo"><span class="icone">🏆</span><h3>Torneio</h3><p>Chave eliminatória de 4 ou 8 lutadores.</p></article>
+        <article class="painel modo"><span class="icone">🗼</span><h3>Torre</h3><p>10 andares, chefes no 5 e no 10.</p></article>
+        <article class="painel modo"><span class="icone">🗺</span><h3>Expedição</h3><p>Roguelite: mapa ramificado, relíquias, eventos e a vida não volta.</p></article>
+        <article class="painel modo"><span class="icone">🎴</span><h3>Draft</h3><p>Bans e escolhas alternadas contra uma IA que escolhe counters.</p></article>
+        <article class="painel modo"><span class="icone">📅</span><h3>Desafio diário</h3><p>Mesma semente e regra maluca para todos no mesmo dia.</p></article>
       </div>
-    </div>
-    <div class="vila-corpo">
-      <div id="vila-abas" class="vila-abas" role="tablist" aria-label="Lugares da vila" aria-orientation="vertical"></div>
+    </section>
 
-      <section id="painel-loja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-loja" tabindex="0" hidden>
-        <p class="ajuda">Itens comuns são grátis. Raros e épicos custam moedas, que você ganha lutando. Depois de comprar, equipe pelo cartão do personagem.</p>
-        <div id="loja" class="loja"></div>
-      </section>
-      <section id="painel-taverna" class="lugar-painel" role="tabpanel" aria-labelledby="aba-taverna" tabindex="0" hidden>
-        <p class="ajuda">Mercenários lutam por moedas; os heróis da jornada só chegam libertados por vocês. Quanto mais longe na jornada, mais gente aparece aqui.</p>
-        <div id="taverna"></div>
-      </section>
-      <section id="painel-forja" class="lugar-painel" role="tabpanel" aria-labelledby="aba-forja" tabindex="0" hidden>
-        <p class="ajuda">Funda 3 itens raros num épico, ou 2 épicos num lendário (com uma passiva única). Os itens usados somem.</p>
-        <div id="fusao" class="fusao"></div>
-      </section>
-      <section id="painel-conquistas" class="lugar-painel" role="tabpanel" aria-labelledby="aba-conquistas" tabindex="0" hidden>
-        <p class="ajuda">Estandartes conquistados <span id="contagem-conquistas"></span></p>
-        <ul id="conquistas" class="conquistas"></ul>
-      </section>
-      <section id="painel-bestiario" class="lugar-painel" role="tabpanel" aria-labelledby="aba-bestiario" tabindex="0" hidden>
-        <p class="ajuda">Tudo o que seus heróis já enfrentaram.</p>
-        <div id="bestiario"></div>
-      </section>
-      <section id="painel-grimorio" class="lugar-painel" role="tabpanel" aria-labelledby="aba-grimorio" tabindex="0" hidden>
-        <h3 class="subtitulo">Combos</h3>
-        <p class="ajuda">Uma habilidade que acerta um alvo com certo efeito dispara um bônus.</p>
-        <ul id="combos" class="vantagens"></ul>
-        <div data-divisor></div>
-        <h3 class="subtitulo">Vantagens entre classes</h3>
-        <p class="ajuda">Quem tem vantagem causa 25% a mais de dano.</p>
-        <ul id="vantagens" class="vantagens"></ul>
-      </section>
-      <section id="painel-treino" class="lugar-painel" role="tabpanel" aria-labelledby="aba-treino" tabindex="0" hidden>
-        <p class="ajuda">Roda centenas de duelos sem animação (cada classe contra todas as outras, nível 1, sem itens) e mostra a taxa de vitória.</p>
-        <button id="simular" class="secundario">Simular 100 duelos por par</button>
-        <div id="simulacao"></div>
-        <div id="matriz" class="matriz"></div>
-      </section>
-    </div>
-    <p class="ajuda vila-save">O progresso fica salvo neste navegador.
-      <button id="exportar-save" type="button" class="secundario">Exportar</button>
-      <label class="secundario botao-arquivo">Importar<input id="importar-save" type="file" accept="application/json,.json" class="visualmente-oculto"></label>
-      <button id="apagar-save" type="button" class="link-perigo">Apagar progresso</button></p>
+    <section id="vila-info" class="secao revelar" aria-labelledby="t-vila">
+      <h2 id="t-vila" class="titulo-secao">A Vila</h2>
+      <p class="ajuda centro">Entre uma luta e outra, gaste as moedas e prepare o grupo.</p>
+      <ul class="extras-lista">
+        <li class="painel"><b>Taverna</b>Contrate heróis prontos, liberados conforme o ato alcançado.</li>
+        <li class="painel"><b>Loja</b>Itens raros e épicos para equipar seus heróis.</li>
+        <li class="painel"><b>Forja</b>3 raros viram 1 épico; 2 épicos viram 1 lendário com passiva única.</li>
+        <li class="painel"><b>Bestiário e Grimório</b>Os inimigos que você já enfrentou e os combos que descobriu.</li>
+        <li class="painel"><b>Campo de treino</b>Simule centenas de duelos e veja o mapa de calor das classes.</li>
+        <li class="painel"><b>Conquistas</b>30 desafios, de grupo completo a vencer sem baixas.</li>
+      </ul>
+    </section>
+
+    <section id="arenas" class="secao revelar" aria-labelledby="t-arenas">
+      <h2 id="t-arenas" class="titulo-secao">Arenas</h2>
+      <div class="grade-arenas">
+        <article class="arena-card coliseu"><h3>Coliseu</h3><p>Sem modificadores. Só habilidade.</p></article>
+        <article class="arena-card vulcao"><h3>Vulcão</h3><p>Erupção a cada 5 rodadas: todos queimam.</p></article>
+        <article class="arena-card templo"><h3>Templo</h3><p>Curas são 50% mais fortes.</p></article>
+        <article class="arena-card pantano"><h3>Pântano</h3><p>O veneno dura 2 turnos a mais.</p></article>
+        <article class="arena-card tempestade"><h3>Tempestade</h3><p>Escolha onde o raio cai.</p></article>
+      </div>
+    </section>
+
+    <section class="secao revelar" aria-labelledby="t-extras">
+      <h2 id="t-extras" class="titulo-secao">Na hora da luta</h2>
+      <ul class="extras-lista">
+        <li class="painel"><b>Você no comando</b>Escolha ação e alvo de cada herói, com atalhos de teclado.</li>
+        <li class="painel"><b>Intenção da IA</b>Veja o que cada inimigo vai fazer na rodada, e em quem.</li>
+        <li class="painel"><b>Combos</b>Bola de fogo em alvo envenenado? Explosão tóxica.</li>
+        <li class="painel"><b>2 jogadores</b>Os dois lados controlados no mesmo computador.</li>
+        <li class="painel"><b>Replay por link</b>Compartilhe a luta e ela se repete exatamente igual.</li>
+        <li class="painel"><b>Som 8-bit</b>Efeitos e música sintetizados na hora.</li>
+      </ul>
+    </section>
+
+    <section class="final revelar" aria-labelledby="t-final">
+      <h2 id="t-final">A arena está esperando.</h2>
+      <a href="jogar.html#jornada" class="primario cta">▶ Entrar na arena</a>
+    </section>
   </main>
 
-  <script type="module" src="dist/src/ui/app.js"></script>
+  <footer class="rodape">
+    <p>Feito em TypeScript, HTML e CSS por <a href="https://github.com/savyogabriel">Sávyo Gabriel</a> · <a href="https://github.com/savyogabriel/arena-batalha">código no GitHub</a></p>
+  </footer>
+
+  <script type="module" src="landing.js"></script>
 </body>
 </html>
